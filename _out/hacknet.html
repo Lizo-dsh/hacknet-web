@@ -1,0 +1,2829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HACKNET // 网页版 2.0</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2032%2032'%3E%3Crect%20width='32'%20height='32'%20rx='6'%20fill='%23070d0a'/%3E%3Ctext%20x='5'%20y='23'%20font-family='monospace'%20font-size='19'%20fill='%233dff9a'%3E%3E_%3C/text%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #050a06;
+  --fg: #9dffb4;
+  --fg-dim: #4f9a63;
+  --green: #33ff66;
+  --cyan: #6fd3ff;
+  --yellow: #ffcc33;
+  --red: #ff5c5c;
+  --border: #14401f;
+  --panel: #071009;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Cascadia Mono', 'Consolas', 'Courier New', 'Sarasa Mono SC', 'Microsoft YaHei', monospace;
+  font-size: 14px;
+  overflow: hidden;
+}
+
+#crt {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(ellipse at 50% 40%, #08150b 0%, #050a06 70%);
+}
+#crt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 49;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.45) 100%);
+}
+#crt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.15) 0px, rgba(0, 0, 0, 0.15) 1px, transparent 1px, transparent 3px);
+}
+
+/* ---------- 顶栏 ---------- */
+#topbar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, #0a140c, #060d08);
+  flex: 0 0 auto;
+  font-size: 13px;
+}
+.brand {
+  color: var(--green);
+  font-weight: bold;
+  letter-spacing: 2px;
+  text-shadow: 0 0 10px rgba(51, 255, 102, 0.6);
+  white-space: nowrap;
+}
+.brand .ver { color: var(--fg-dim); font-size: 11px; margin-left: 6px; letter-spacing: 0; }
+.stats {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.stats > span { white-space: nowrap; }
+#stat-user { color: var(--fg-dim); }
+#stat-money { color: #ffd24a; }
+#stat-ram { color: var(--cyan); }
+#stat-cpu { color: var(--cyan); }
+#stat-run { color: var(--yellow); }
+#stat-heat { color: var(--green); }
+#stat-heat.warm { color: var(--yellow); }
+#stat-heat.hot { color: var(--red); }
+#stat-ending { color: var(--green); }
+.ending-on { color: var(--green); font-weight: bold; }
+
+.trace { display: inline-flex; align-items: center; gap: 8px; }
+.trace.idle { color: var(--fg-dim); }
+.trace-bar {
+  width: 110px;
+  height: 8px;
+  border: 1px solid #1e5c2c;
+  background: #08160b;
+  display: inline-block;
+}
+.trace-fill { display: block; height: 100%; background: var(--green); }
+.trace.active.mid .trace-fill { background: var(--yellow); }
+.trace.active.low .trace-fill { background: var(--red); }
+.trace.active.low .trace-time { animation: traceBlink 0.8s steps(2) infinite; }
+@keyframes traceBlink { 50% { opacity: 0.35; } }
+.trace-time { min-width: 46px; }
+#sound-toggle {
+  background: #0e2a16;
+  border: 1px solid #1e5c2c;
+  color: var(--green);
+  font: inherit;
+  font-size: 12px;
+  padding: 1px 7px;
+  cursor: pointer;
+  line-height: 18px;
+}
+#sound-toggle:hover { background: #143a1e; }
+
+/* ---------- 主体 ---------- */
+#main { flex: 1 1 auto; display: flex; min-height: 0; }
+#terminal-wrap {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#terminal {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 12px 14px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  line-height: 1.5;
+}
+#terminal .line { text-shadow: 0 0 6px rgba(51, 255, 102, 0.12); }
+.line.cmd { color: var(--green); }
+.line.good { color: #5dff8a; }
+.line.bad { color: var(--red); }
+.line.warn { color: var(--yellow); }
+.line.dim { color: var(--fg-dim); }
+.line.info { color: #b6ffd0; }
+.prompt-mark { color: var(--green); }
+
+#input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  background: #060d08;
+  flex: 0 0 auto;
+}
+#prompt { color: var(--green); white-space: nowrap; }
+#cmd {
+  flex: 1 1 auto;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #d6ffe2;
+  font: inherit;
+  caret-color: var(--green);
+}
+#cmd:disabled { opacity: 0.4; }
+
+/* ---------- 侧栏 ---------- */
+#side {
+  width: 380px;
+  flex: 0 0 380px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--panel);
+  min-height: 0;
+}
+#tabs { display: flex; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
+#tabs button {
+  flex: 1 1 0;
+  padding: 10px 0;
+  background: transparent;
+  border: none;
+  color: var(--fg-dim);
+  font: inherit;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+#tabs button:hover { color: var(--fg); }
+#tabs button.active { color: var(--green); border-bottom-color: var(--green); }
+.tab-badge {
+  display: inline-block;
+  min-width: 14px;
+  margin-left: 4px;
+  padding: 0 4px;
+  border-radius: 7px;
+  background: #ffcc33;
+  color: #1a1200;
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+  vertical-align: middle;
+}
+.tab-badge:empty { display: none; }
+#ending-banner {
+  padding: 10px 12px;
+  border-bottom: 1px solid #1e5c2c;
+  background: #0b1a10;
+  color: var(--green);
+  font-size: 12px;
+  line-height: 1.5;
+}
+#ending-banner.hidden { display: none; }
+.panel { flex: 1 1 auto; overflow-y: auto; padding: 12px; min-height: 0; }
+.panel.hidden { display: none; }
+
+/* 邮件 */
+.mail-item {
+  padding: 8px 10px;
+  border: 1px solid #12281a;
+  margin-bottom: 6px;
+  cursor: pointer;
+  background: #081209;
+}
+.mail-item:hover { border-color: #1e5c2c; }
+.mail-item.sel { border-color: var(--green); background: #0b1a10; }
+.mail-item.unread .mail-subject::before { content: '● '; color: var(--yellow); }
+.mail-subject { color: #b6ffd0; font-size: 13px; }
+.mail-meta { color: var(--fg-dim); font-size: 11px; margin-top: 3px; }
+.mail-body { margin-top: 12px; padding: 10px; border: 1px solid #1e5c2c; background: #050d07; }
+.mail-body-title { color: var(--green); font-weight: bold; }
+.mail-body-meta { color: var(--fg-dim); font-size: 11px; margin: 4px 0 8px; }
+.mail-body-text { white-space: pre-wrap; font: inherit; color: #b6ffd0; font-size: 13px; line-height: 1.6; }
+
+/* 任务 */
+.mission {
+  padding: 10px;
+  border: 1px solid #12281a;
+  margin-bottom: 8px;
+  background: #081209;
+}
+.mission.done { opacity: 0.55; border-color: #0f2014; }
+.mission.locked { opacity: 0.4; }
+.mission-title { color: #b6ffd0; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.mission-desc { color: var(--cyan); font-size: 12px; margin-top: 4px; }
+.mission-brief { color: var(--fg-dim); font-size: 11px; margin-top: 4px; line-height: 1.5; }
+.mission-reward { color: #ffd24a; font-size: 12px; margin-top: 4px; }
+.mission-bonus { color: var(--cyan); font-size: 11px; margin-top: 3px; }
+.offer-hint { color: #ffb454; font-size: 12px; margin-top: 4px; }
+.clue-item { color: var(--cyan); font-size: 12px; padding: 2px 0; word-break: break-all; cursor: pointer; }
+.clue-item:hover { color: var(--green); text-decoration: underline; }
+.clue-item:focus-visible, .mail-item:focus-visible, button:focus-visible {
+  outline: 1px solid var(--green);
+  outline-offset: 2px;
+}
+.badge { font-size: 10px; padding: 1px 6px; border-radius: 2px; }
+.badge.active { background: #14331d; color: var(--green); }
+.badge.done { background: #1a2a1a; color: #6a8a6a; }
+.badge.failed { background: #3a1414; color: var(--red); }
+.badge.declined { background: #2a2a1a; color: #8a8a6a; }
+.panel-h { color: var(--green); font-size: 12px; margin: 12px 0 6px; font-weight: normal; }
+.panel-h:first-child { margin-top: 0; }
+.mission-actions { margin-top: 8px; display: flex; gap: 8px; }
+.mini-btn {
+  background: #0e2a16;
+  border: 1px solid #1e5c2c;
+  color: var(--green);
+  font: inherit;
+  font-size: 11px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.mini-btn:hover { background: #143a1e; }
+.decline-btn { color: var(--red); border-color: #5c1e1e; background: #2a0e0e; }
+.decline-btn:hover { background: #3a1414; }
+
+/* 网络 */
+.node-item {
+  padding: 10px;
+  border: 1px solid #12281a;
+  margin-bottom: 8px;
+  background: #081209;
+}
+.node-item.current { border-color: var(--green); background: #0b1a10; }
+.node-head { display: flex; justify-content: space-between; align-items: center; }
+.node-ip { color: var(--green); font-size: 13px; }
+.node-host { color: var(--fg-dim); font-size: 12px; }
+.node-meta { color: var(--fg-dim); font-size: 11px; margin: 4px 0 6px; line-height: 1.5; }
+.node-actions { display: flex; gap: 8px; align-items: center; }
+
+/* 本地文件 */
+.file-item {
+  border: 1px solid #12281a;
+  margin-bottom: 8px;
+  background: #081209;
+}
+.file-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 10px;
+  cursor: pointer;
+  color: #b6ffd0;
+  font-size: 13px;
+}
+.file-head:hover { border-color: #1e5c2c; }
+.file-from { color: var(--fg-dim); font-size: 11px; }
+.file-content {
+  padding: 10px;
+  border-top: 1px solid #12281a;
+  white-space: pre-wrap;
+  font: inherit;
+  font-size: 12px;
+  color: #b6ffd0;
+  line-height: 1.6;
+}
+
+/* 商店 */
+.shop-note { color: var(--fg-dim); font-size: 12px; margin-bottom: 10px; }
+.shop-item {
+  padding: 10px;
+  border: 1px solid #12281a;
+  margin-bottom: 8px;
+  background: #081209;
+}
+.shop-item.owned { opacity: 0.55; }
+.shop-head { display: flex; justify-content: space-between; align-items: center; }
+.shop-name { color: #b6ffd0; font-size: 13px; }
+.shop-price { color: #ffd24a; font-size: 13px; }
+.shop-desc { color: var(--fg-dim); font-size: 11px; margin: 4px 0 8px; line-height: 1.5; }
+.buy-btn {
+  background: #0e2a16;
+  border: 1px solid #1e5c2c;
+  color: var(--green);
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.buy-btn:hover:not(:disabled) { background: #143a1e; }
+.buy-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* 帮助 */
+.help h4 { color: var(--green); font-size: 13px; margin: 12px 0 6px; }
+.help h4:first-child { margin-top: 0; }
+.help ol, .help ul { margin: 0 0 8px 18px; padding: 0; }
+.help li { margin-bottom: 5px; line-height: 1.5; font-size: 12px; color: #b6ffd0; }
+.help code { color: var(--cyan); }
+.empty { color: var(--fg-dim); }
+
+@media (max-width: 860px) {
+  #main { flex-direction: column; }
+  #terminal-wrap { flex: 1 1 55%; }
+  #side {
+    width: auto;
+    flex: 0 0 45%;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+
+</style>
+</head>
+<body>
+<div id="crt">
+  <header id="topbar">
+    <div class="brand">HACKNET<span class="ver">v2.0</span></div>
+    <div class="stats">
+      <span id="stat-user">root@localhost</span>
+      <span id="stat-money">$0</span>
+      <span id="stat-ram">RAM 0/8</span>
+      <span id="stat-cpu">CPU Lv0</span>
+      <span id="stat-heat">HEAT 0</span>
+      <span id="stat-run"></span>
+      <span id="stat-ending"></span>
+      <span id="stat-trace" class="trace idle">TRACE —</span>
+      <button id="sound-toggle" title="音效开关" aria-pressed="true">🔊</button>
+    </div>
+  </header>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <main id="main">
+    <section id="terminal-wrap">
+      <div id="terminal" role="log" aria-live="polite" aria-label="终端输出"></div>
+      <div id="input-row">
+        <span id="prompt">root@localhost:~$</span>
+        <input id="cmd" autocomplete="off" spellcheck="false" aria-label="终端命令输入" disabled>
+      </div>
+    </section>
+    <aside id="side">
+      <div id="ending-banner" class="hidden"></div>
+      <nav id="tabs" role="tablist">
+        <button data-tab="mail" class="active" role="tab" aria-selected="true" aria-controls="panel-mail">邮件<span class="tab-badge" id="badge-mail"></span></button>
+        <button data-tab="missions" role="tab" aria-selected="false" aria-controls="panel-missions">任务<span class="tab-badge" id="badge-missions"></span></button>
+        <button data-tab="shop" role="tab" aria-selected="false" aria-controls="panel-shop">商店</button>
+        <button data-tab="network" role="tab" aria-selected="false" aria-controls="panel-network">网络</button>
+        <button data-tab="files" role="tab" aria-selected="false" aria-controls="panel-files">文件<span class="tab-badge" id="badge-files"></span></button>
+        <button data-tab="help" role="tab" aria-selected="false" aria-controls="panel-help">帮助</button>
+      </nav>
+      <div id="panel-mail" class="panel" role="tabpanel" aria-label="邮件"></div>
+      <div id="panel-missions" class="panel hidden" role="tabpanel" aria-label="任务"></div>
+      <div id="panel-shop" class="panel hidden" role="tabpanel" aria-label="商店"></div>
+      <div id="panel-network" class="panel hidden" role="tabpanel" aria-label="网络"></div>
+      <div id="panel-files" class="panel hidden" role="tabpanel" aria-label="文件"></div>
+      <div id="panel-help" class="panel hidden" role="tabpanel" aria-label="帮助"></div>
+    </aside>
+  </main>
+</div>
+<script>
+'use strict';
+
+/* ============================================================
+ *  HackNet Web 2.0 — 核心引擎（纯逻辑，无 DOM 依赖，可在 Node 中测试）
+ *  设计参考：Hacknet（追踪/任务/分支）、Uplink（多跳跳板）、Grey Hack（程序化悬赏）
+ * ============================================================ */
+
+const PROGRAMS = {
+  porthack:  { id: 'porthack',  name: 'PortHack',   ram: 2, price: 300,  duration: 3, desc: '打开目标节点的防火墙端口' },
+  sshcrack:  { id: 'sshcrack',  name: 'SSHCrack',   ram: 3, price: 500,  duration: 3, desc: '破解 SSH 端口，获取 root 权限' },
+  ftpbounce: { id: 'ftpbounce', name: 'FTPBounce',  ram: 2, price: 400,  duration: 3, desc: '破解 FTP 端口，获取 root 权限' },
+  sqlinject: { id: 'sqlinject', name: 'SQL_Inject', ram: 4, price: 700,  duration: 3, desc: '破解 SQL 端口，获取 root 权限' },
+  tracekill: { id: 'tracekill', name: 'TraceKill',  ram: 2, price: 1000, duration: 1, desc: '冻结追踪计时 15 秒' },
+  logwipe:   { id: 'logwipe',   name: 'LogWiper',   ram: 2, price: 1500, duration: 2, desc: '清除入侵日志，通缉度 -20' },
+};
+
+const LOCK_PROGRAM = { ssh: 'sshcrack', ftp: 'ftpbounce', sql: 'sqlinject' };
+const LOCK_NAME = { ssh: 'SSH', ftp: 'FTP', sql: 'SQL' };
+const CRACK_PROGRAMS = new Set(['sshcrack', 'ftpbounce', 'sqlinject']);
+const CPU_MULT = [1, 0.75, 0.55, 0.4];
+const MAX_BOUNCES = 3;
+const BOUNCE_MULT = 0.5;
+const MAX_SIDE_ACTIVE = 2;
+const MAX_OFFERS = 3;
+
+const UPGRADE_DEFS = [
+  { id: 'ram4', kind: 'ram', name: 'RAM 升级 +4', price: 1500, desc: '永久增加 4 点内存' },
+  { id: 'ram8', kind: 'ram', name: 'RAM 升级 +8', price: 3000, desc: '永久增加 8 点内存' },
+  { id: 'cpu1', kind: 'cpu', name: 'CPU 升级 I', price: 1200, desc: '程序运行时间 -25%' },
+  { id: 'cpu2', kind: 'cpu', name: 'CPU 升级 II', price: 2400, desc: '程序运行时间 -45%' },
+  { id: 'cpu3', kind: 'cpu', name: 'CPU 升级 III', price: 3600, desc: '程序运行时间 -60%' },
+];
+
+const NODE_DEFS = [
+  {
+    ip: '10.0.0.1', hostname: 'home-router', owner: '家庭路由器', security: 1,
+    firewall: false, lock: 'none', trace: 90, known: true, creds: [],
+    files: [
+      { name: 'readme.txt', secret: false, content: '欢迎来到 HackNet 2.0。\n这是你的第一个目标节点。\n\n主线任务会自动进入「进行中」，完成条件后自动结算。\n悬赏（支线）需要在「任务」面板或终端 accept <id> 接受。' },
+      { name: 'wifi.cfg', secret: false, content: 'SSID: HomeNet_5G\nPASS: ********' },
+    ],
+  },
+  {
+    ip: '10.0.0.7', hostname: 'corp-gateway', owner: '公司网关', security: 2,
+    firewall: true, lock: 'ssh', trace: 70, known: true, creds: [],
+    files: [
+      { name: 'secret.txt', secret: true, content: '机密文件 #A-07\n\n季度财报（草稿）\n……\n\n附注：邮件中继 10.0.0.30 存有通信备份。', reveals: ['10.0.0.30'] },
+      { name: 'notes.txt', secret: false, content: '运维笔记：\n- 10.0.0.12 日志服务器使用 FTP 端口\n- 10.0.0.20 数据库使用 SQL 端口' },
+    ],
+  },
+  {
+    ip: '10.0.0.12', hostname: 'log-server', owner: '日志服务器', security: 3,
+    firewall: true, lock: 'ftp', trace: 60, known: true, creds: [],
+    files: [
+      { name: 'access.log', secret: false, content: '10.0.0.7 - - [23/Dec/2026:09:12:01] "GET /admin HTTP/1.1" 200\n10.0.0.20 - - [23/Dec/2026:09:13:44] "POST /login HTTP/1.1" 302\n...' },
+      { name: 'log.txt', secret: true, content: '入侵痕迹记录：\n2026-12-23 09:15:02 来自 10.0.0.99 的异常连接\n\n备注：公司 VPN 入口 10.1.0.1，内网文件服务器 10.1.0.5。', reveals: ['10.1.0.1', '10.1.0.5'] },
+      { name: 'cron.log', secret: false, content: '03:00 backup.sh 已执行\n03:05 日志同步到 10.1.0.5 ...\n03:06 同步完成（0 errors）' },
+    ],
+  },
+  {
+    ip: '10.0.0.20', hostname: 'database', owner: '数据库服务器', security: 3,
+    firewall: true, lock: 'sql', trace: 60, known: true, creds: [],
+    files: [
+      { name: 'config.ini', secret: false, content: '[db]\nhost=10.0.0.20\nport=1433\nuser=admin\npassword=********' },
+      { name: 'users.db', secret: true, content: 'user_id|name|hash\n1|admin|e10adc3949ba59abbe56e057f20f883e\n2|guest|098f6bcd4621d373cade4e832627b4f6\n\n-- 备注：VPN 账户 vpnadmin / c0rp-vpn-2026', reveals: ['10.1.0.1'], creds: [{ ip: '10.1.0.1', user: 'vpnadmin', pass: 'c0rp-vpn-2026' }] },
+    ],
+  },
+  {
+    ip: '10.0.0.30', hostname: 'mail-relay', owner: '邮件中继', security: 2,
+    firewall: true, lock: 'none', trace: 75, known: false, creds: [],
+    files: [
+      { name: 'mail_spool.txt', secret: false, content: '收件箱备份：\n- 10.1.0.9 公司数据库（SQL）\n- 10.1.0.5 文件服务器（FTP）\n- 10.1.0.1 公司 VPN 入口（SSH）', reveals: ['10.1.0.9', '10.1.0.5', '10.1.0.1'] },
+    ],
+  },
+  {
+    ip: '10.0.0.99', hostname: 'ghost', owner: '幽灵节点', security: 3,
+    firewall: true, lock: 'ssh', trace: 55, known: false, creds: [],
+    files: [
+      { name: 'ghost.log', secret: true, content: '我是上一个接活的人。\n\n别相信任何人——守夜人和熵都只是想要那份证据。\n金库 10.2.0.9 的钥匙藏在 10.1.0.9 的备份里，黑门 10.2.0.1 是他们的中转站。\n\n如果你看到这条记录，说明你已经比我走得远了。\n\n——幽灵', reveals: ['10.2.0.1'] },
+      { name: 'note.txt', secret: false, content: '跳板（bounce）能把追踪时间拉长；\n凭据登录不会触发警报，也不会被追查。' },
+    ],
+  },
+  {
+    ip: '10.1.0.1', hostname: 'corp-vpn', owner: '公司 VPN 入口', security: 4,
+    firewall: true, lock: 'ssh', trace: 30, known: false, creds: [{ user: 'vpnadmin', pass: 'c0rp-vpn-2026' }],
+    files: [
+      { name: 'vpn_keys.txt', secret: true, content: 'VPN 密钥清单：\n10.1.0.5 FTP 账户: filesvc / pr0j3ct-x', reveals: ['10.1.0.5'], creds: [{ ip: '10.1.0.5', user: 'filesvc', pass: 'pr0j3ct-x' }] },
+      { name: 'audit.txt', secret: false, content: '审计日志：一切正常（他们总是这么写）。' },
+    ],
+  },
+  {
+    ip: '10.1.0.5', hostname: 'corp-files', owner: '公司文件服务器', security: 4,
+    firewall: true, lock: 'ftp', trace: 30, known: false, creds: [{ user: 'filesvc', pass: 'pr0j3ct-x' }],
+    files: [
+      { name: 'project_x.txt', secret: true, content: '项目 X：……\n\n数据库 10.1.0.9 的 SQL 账户: dbadmin / x-9f3k2', reveals: ['10.1.0.9'], creds: [{ ip: '10.1.0.9', user: 'dbadmin', pass: 'x-9f3k2' }] },
+      { name: 'payroll.xls', secret: true, content: '（二进制表格内容省略）\n\n-- 备注：人事服务器 10.1.0.15 的 FTP 账户 hr / w3lc0me-hr', reveals: ['10.1.0.15'], creds: [{ ip: '10.1.0.15', user: 'hr', pass: 'w3lc0me-hr' }] },
+    ],
+  },
+  {
+    ip: '10.1.0.15', hostname: 'hr-server', owner: '人事服务器', security: 4,
+    firewall: true, lock: 'ftp', trace: 30, known: false, creds: [{ user: 'hr', pass: 'w3lc0me-hr' }],
+    files: [
+      { name: 'bonus_plan.txt', secret: true, content: '年终奖方案（草稿）：\n……\n\n附注：黑门 10.2.0.1 的登录 gatekeeper / bl4ckg8 也在这份表里。', reveals: ['10.2.0.1'], creds: [{ ip: '10.2.0.1', user: 'gatekeeper', pass: 'bl4ckg8' }] },
+      { name: 'employees.csv', secret: false, content: 'name,dept\n…,…' },
+    ],
+  },
+  {
+    ip: '10.1.0.9', hostname: 'corp-db', owner: '公司数据库', security: 4,
+    firewall: true, lock: 'sql', trace: 25, known: false, creds: [{ user: 'dbadmin', pass: 'x-9f3k2' }],
+    files: [
+      { name: 'employees.db', secret: true, content: 'employee_id|name|dept\n...\n\n-- 黑门节点 10.2.0.1 的登录: gatekeeper / bl4ckg8', reveals: ['10.2.0.1'], creds: [{ ip: '10.2.0.1', user: 'gatekeeper', pass: 'bl4ckg8' }] },
+      { name: 'backup_keys.txt', secret: true, content: '10.2.0.9 金库 SQL 账户: vault / 7r4p-d00r', reveals: ['10.2.0.9'], creds: [{ ip: '10.2.0.9', user: 'vault', pass: '7r4p-d00r' }] },
+      { name: 'readme_dba.txt', secret: false, content: 'DBA 交接清单：\n- 黑门 10.2.0.1 的 gatekeeper 凭据在 employees.db 的备注里\n- 金库 10.2.0.9 的备份每周五同步\n- 别在审计期间动 audit 表' },
+    ],
+  },
+  {
+    ip: '10.2.0.1', hostname: 'blackgate', owner: '黑门', security: 5,
+    firewall: true, lock: 'ssh', trace: 20, known: false, creds: [{ user: 'gatekeeper', pass: 'bl4ckg8' }],
+    files: [
+      { name: 'gate.txt', secret: true, content: '黑门说明：\n证据保存在金库 10.2.0.9。\n守夜人与熵都在找它。', reveals: ['10.2.0.9'] },
+      { name: 'roster.txt', secret: false, content: '守夜人：3 人\n熵：2 人\n……谁在给谁打工？' },
+    ],
+  },
+  {
+    ip: '10.2.0.9', hostname: 'vault', owner: '金库', security: 5,
+    firewall: true, lock: 'sql', trace: 15, known: false, creds: [{ user: 'vault', pass: '7r4p-d00r' }],
+    files: [
+      { name: 'evidence.dat', secret: true, content: '证据文件：\n记录着某次入侵的全部日志。\n熵希望它消失，守夜人希望它公开。' },
+      { name: 'final.txt', secret: true, content: '核心真相：……\n\n你可以把它交给守夜人（下载并交付），\n也可以卖给黑市（下载后输入 sell final.txt）。' },
+      { name: 'manifest.txt', secret: false, content: '金库清单：\n- evidence.dat（只读）\n- final.txt（只读）\n- 别碰这两个文件，除非你知道自己在做什么。' },
+    ],
+  },
+];
+
+const MAIN_MISSIONS = [
+  { id: 'm1', title: '初次接触', ip: '10.0.0.1', file: 'readme.txt', action: 'read', reward: 800, unlocks: ['m2'], brief: '连接 10.0.0.1，读取 readme.txt。' },
+  { id: 'm2', title: '机密文件', ip: '10.0.0.7', file: 'secret.txt', action: 'read', reward: 1200, unlocks: ['m3', 'm4', 'm5'], bonus: { type: 'bounce', amount: 300, text: '使用至少 1 个跳板' }, brief: '从 10.0.0.7 读取 secret.txt。需要打开防火墙并破解 SSH（或找到登录凭据）。' },
+  { id: 'm3', title: '清除日志', ip: '10.0.0.12', file: 'log.txt', action: 'delete', reward: 1500, unlocks: [], brief: '删除 10.0.0.12 上的 log.txt。该节点使用 FTP 锁定。' },
+  { id: 'm4', title: '数据库渗透', ip: '10.0.0.20', file: 'users.db', action: 'read', reward: 2000, unlocks: [], brief: '从 10.0.0.20 读取 users.db。该节点使用 SQL 锁定。' },
+  { id: 'm5', title: '邮件中继', ip: '10.0.0.30', file: 'mail_spool.txt', action: 'read', reward: 1000, unlocks: ['m6'], brief: '读取 10.0.0.30 上的 mail_spool.txt。' },
+  { id: 'm6', title: '公司 VPN', ip: '10.1.0.1', file: 'vpn_keys.txt', action: 'read', reward: 2500, unlocks: ['m7'], bonus: { type: 'nocrack', amount: 500, text: '不使用破解程序（用凭据登录）' }, brief: '从 10.1.0.1 读取 vpn_keys.txt。' },
+  { id: 'm7', title: '项目 X', ip: '10.1.0.5', file: 'project_x.txt', action: 'read', reward: 3000, unlocks: ['m8'], bonus: { type: 'nocrack', amount: 500, text: '不使用破解程序（用凭据登录）' }, brief: '从 10.1.0.5 读取 project_x.txt。' },
+  { id: 'm8', title: '员工数据库', ip: '10.1.0.9', file: 'employees.db', action: 'read', reward: 3500, unlocks: ['m9', 'm8b'], bonus: { type: 'nocrack', amount: 500, text: '不使用破解程序（用凭据登录）' }, brief: '从 10.1.0.9 读取 employees.db。' },
+  { id: 'm8b', title: '黑门', ip: '10.2.0.1', file: 'gate.txt', action: 'read', reward: 2000, unlocks: [], bonus: { type: 'nocrack', amount: 500, text: '不使用破解程序（用凭据登录）' }, brief: '从 10.2.0.1 读取 gate.txt。黑门的凭据藏在 10.1.0.9 的员工数据库里。' },
+  { id: 'm9', title: '备份密钥', ip: '10.1.0.9', file: 'backup_keys.txt', action: 'read', reward: 3000, unlocks: ['m10a', 'm10b'], bonus: { type: 'nocrack', amount: 500, text: '不使用破解程序（用凭据登录）' }, brief: '从 10.1.0.9 读取 backup_keys.txt。' },
+  { id: 'm10a', title: '熵的委托', ip: '10.2.0.9', file: 'evidence.dat', action: 'delete', reward: 8000, faction: 'entropy', bonus: { type: 'nocrack', amount: 1000, text: '不使用破解程序（用凭据登录）' }, brief: '删除 10.2.0.9 上的 evidence.dat，让证据消失。' },
+  { id: 'm10b', title: '守夜人的委托', ip: '10.2.0.9', file: 'final.txt', action: 'deliver', reward: 8000, faction: 'nightwatch', bonus: { type: 'nocrack', amount: 1000, text: '不使用破解程序（用凭据登录）' }, brief: '从 10.2.0.9 下载 final.txt，然后输入 deliver final.txt 交给守夜人。' },
+  { id: 'm_ghost', title: '幽灵的遗产', ip: '10.0.0.99', file: 'ghost.log', action: 'read', reward: 1500, unlocks: [], brief: '读取 10.0.0.99 上的 ghost.log。扫描 10.0.0.0/24 网段会发现这个幽灵节点。' },
+  { id: 'm_hr', title: '人事档案', ip: '10.1.0.15', file: 'bonus_plan.txt', action: 'read', reward: 1800, unlocks: [], bonus: { type: 'nocrack', amount: 500, text: '不使用破解程序（用凭据登录）' }, brief: '读取 10.1.0.15 上的 bonus_plan.txt。线索来自 10.1.0.5 的 payroll.xls。' },
+];
+
+const WELCOME_BODY = [
+  '欢迎，root。',
+  '',
+  '这里是 HackNet 2.0——一个终端黑客模拟游戏。',
+  '',
+  '基本流程：',
+  '1. scan 扫描当前网段，probe <ip> 查看节点详情',
+  '2. connect <ip> 连接节点（有防火墙先 exe porthack <ip>）',
+  '3. 需要 root 时用对应程序破解端口，或 connect <ip> -u 用户 -p 密码 使用找到的凭据',
+  '4. ls / cat / download / rm 操作文件',
+  '5. disconnect 断开连接，停止追踪',
+  '',
+  '新机制：',
+  '· 跳板：bounce <ip>（需要该节点已 root），每跳让追踪时间 ×1.5，最多 3 跳',
+  '· 通缉度 HEAT：追踪超时会涨，涨满 100 会被查抄（损失 25% 资金、节点重置）',
+  '· 悬赏：jobs 查看、accept <id> 接受、decline <id> 拒绝（同时最多 2 个）',
+  '· 线索：文件里可能藏着其他节点的 IP 和登录凭据（clues 查看）',
+  '· 存档：自动保存到浏览器本地；save 手动保存，reset confirm 清档重来',
+  '· 终端：Tab 补全命令与参数，↑/↓ 翻历史，Ctrl+L 清屏，Alt+1~6 切换页签，help 查看全部命令',
+  '',
+  '主线任务自动进行，完成条件后自动结算并解锁后续。',
+  '最终有 3 个结局，取决于你在金库 10.2.0.9 的选择。',
+  '',
+  '祝你好运。',
+].join('\n');
+
+const STORY_EMAILS = {
+  m5: {
+    from: 'ops@corp',
+    subject: '【内部】邮件中继迁移通知',
+    body: [
+      '各位同事：',
+      '邮件中继 10.0.0.30 的通信备份已完成迁移，原邮件服务器日志将保留 7 天。',
+      'VPN 登录入口已更新为 10.1.0.1，账户信息见数据库服务器 10.0.0.20 的 users.db。',
+      '请勿将凭据写在便签上。',
+      '',
+      '—— 运维部',
+    ].join('\n'),
+  },
+  m6: {
+    from: 'watch@nightwatch',
+    subject: '【匿名】给你的提醒',
+    body: [
+      '你在邮件中继里看到的东西不是全部。',
+      '公司 VPN 10.1.0.1 后面还有两层：文件服务器 10.1.0.5 和数据库 10.1.0.9。',
+      '他们的员工把凭据写在便签上，然后贴进了服务器里——用凭据登录不会触发警报。',
+      '',
+      '——守夜人',
+    ].join('\n'),
+  },
+  m10a: {
+    from: 'entropy@darknet',
+    subject: '【委托】金库 10.2.0.9',
+    body: [
+      '证据文件 evidence.dat 必须消失。',
+      '删掉它，你会拿到 $8000。',
+      '如果你选择另一条路，我们也不会拦你。',
+      '',
+      '——熵',
+    ].join('\n'),
+  },
+  m10b: {
+    from: 'nightwatch@darknet',
+    subject: '【委托】把真相交给我们',
+    body: [
+      '下载金库里的 final.txt，然后输入 deliver final.txt 交给我们。',
+      '真相不应该被埋葬。',
+      '',
+      '——守夜人',
+    ].join('\n'),
+  },
+  m8: {
+    from: 'watch@nightwatch',
+    subject: '【匿名】黑门',
+    body: [
+      '10.2.0.1 是他们的中转站，我们叫它黑门。',
+      '守门人 gatekeeper 的凭据就写在 10.1.0.9 的员工数据库里。',
+      '黑门后面就是金库。你可以选择绕过去，也可以先看看他们在做什么。',
+      '',
+      '—— 守夜人',
+    ].join('\n'),
+  },
+  m9: {
+    from: 'entropy@darknet',
+    subject: '【匿名】最后的钥匙',
+    body: [
+      'backup_keys.txt 里的 vault 账户能打开 10.2.0.9。',
+      '你已经在门口了。接下来，删掉证据，或者把真相交给别人——都由你决定。',
+      '',
+      '—— 熵',
+    ].join('\n'),
+  },
+};
+
+const MISSION_HINTS = {
+  m1: '连接 10.0.0.1（无防火墙），cat readme.txt 后 disconnect。',
+  m2: '买 PortHack 打开 10.0.0.7 的端口，再买 SSHCrack 破解 SSH；或者从别的节点找到登录凭据。',
+  m3: '买 FTPBounce 破解 10.0.0.12 的 FTP 锁定，然后 rm log.txt。',
+  m4: '买 SQL_Inject 破解 10.0.0.20 的 SQL 锁定，然后 cat users.db。',
+  m5: '10.0.0.30 只需 PortHack 打开防火墙，连接后 cat mail_spool.txt。',
+  m6: '10.1.0.1 的 SSH 凭据 vpnadmin 在 10.0.0.20 的 users.db 里；也可以直接用 SSHCrack 破解。',
+  m7: '10.1.0.5 的 FTP 凭据 filesvc 在 10.1.0.1 的 vpn_keys.txt 里。',
+  m8: '10.1.0.9 的 SQL 凭据 dbadmin 在 10.1.0.5 的 project_x.txt 里。',
+  m9: 'backup_keys.txt 也在 10.1.0.9 上，连上后一起读。',
+  m8b: '黑门的凭据 gatekeeper 在 10.1.0.9 的 employees.db 里；也可以直接用 SSHCrack 破解。',
+  m10a: '删除 10.2.0.9 上的 evidence.dat；金库 SQL 凭据 vault 在 10.1.0.9 的 backup_keys.txt 里。',
+  m10b: '下载 10.2.0.9 上的 final.txt 后输入 deliver final.txt；金库凭据 vault 在 backup_keys.txt 里。',
+  m_ghost: '扫描 10.0.0.0/24 会发现 10.0.0.99，用 SSHCrack 破解后读 ghost.log。',
+  m_hr: '10.1.0.15 的 FTP 凭据 hr 在 10.1.0.5 的 payroll.xls 里。',
+};
+
+const COMMAND_NAMES = [
+  'help', 'scan', 'probe', 'connect', 'disconnect', 'ls', 'cat', 'download', 'rm',
+  'exe', 'exes', 'ps', 'kill', 'ping', 'pwd', 'date', 'sudo', 'bounce', 'bounces', 'shop', 'buy',
+  'missions', 'jobs', 'accept', 'decline', 'mail', 'deliver', 'sell', 'whoami', 'stats',
+  'challenges', 'hint', 'clues', 'sound', 'save', 'export', 'import', 'reset', 'clear', 'cls',
+  'version',
+];
+
+function editDistance(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 0; i <= m; i++) dp[i][0] = i;
+  for (let j = 0; j <= n; j++) dp[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+    dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  }
+  return dp[m][n];
+}
+
+function suggestCommand(cmd) {
+  let best = null, bestD = Infinity;
+  for (const c of COMMAND_NAMES) {
+    const d = editDistance(cmd, c);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  const maxD = cmd.length <= 3 ? 1 : 2;
+  return bestD <= maxD ? best : null;
+}
+
+function nowStr() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.round(sec));
+  const m = Math.floor(s / 60), r = s % 60;
+  return m ? `${m} 分 ${r} 秒` : `${r} 秒`;
+}
+
+function missionEmail(m) {
+  const act = m.action === 'read' ? '读取' : m.action === 'download' ? '下载' : m.action === 'deliver' ? '交付' : m.action === 'root' ? '获取 root' : '删除';
+  return {
+    id: 'mail-' + m.id,
+    from: m.kind === 'side' ? 'broker@darknet' : 'client@darknet',
+    subject: `[任务] ${m.title}`,
+    body: `任务：${act}文件 ${m.file}\n目标节点：${m.ip}\n\n${m.brief}\n\n报酬：$${m.reward}\n完成后奖励自动到账。`,
+    read: false,
+    time: nowStr(),
+    missionId: m.id,
+  };
+}
+
+function defaultState() {
+  return {
+    money: 0,
+    ramMax: 8,
+    ramUsed: 0,
+    running: [],
+    runningSeq: 0,
+    nodeIp: null,
+    trace: 0,
+    traceMax: 0,
+    traceFrozen: 0,
+    traceWarned: false,
+    caught: 0,
+    earned: 0,
+    spent: 0,
+    lost: 0,
+    missionsDone: 0,
+    sideDone: 0,
+    raids: 0,
+    heat: 0,
+    rep: 0,
+    cpuLevel: 0,
+    bounces: [],
+    nodes: NODE_DEFS.map(n => ({
+      ...n,
+      files: n.files.map(f => ({ ...f })),
+      portOpen: !n.firewall,
+      root: false,
+      cracked: false,
+      known: !!n.known,
+    })),
+    missions: [],
+    offers: [],
+    offerSeq: 0,
+    offerTimer: 30,
+    emails: [],
+    owned: [],
+    ramBought: { ram4: false, ram8: false },
+    local: {},
+    clues: [],
+    ending: null,
+    tickCount: 0,
+    playTime: 0,
+  };
+}
+
+function createGame(saved) {
+  let state;
+  if (saved && typeof saved === 'object' && Array.isArray(saved.nodes)) {
+    state = defaultState();
+    Object.assign(state, saved);
+    state.running = Array.isArray(state.running) ? state.running : [];
+    state.owned = Array.isArray(state.owned) ? state.owned : [];
+    state.ramBought = state.ramBought || { ram4: false, ram8: false };
+    state.local = state.local || {};
+    state.clues = Array.isArray(state.clues) ? state.clues : [];
+    state.bounces = state.bounces || [];
+    state.nodes.forEach(n => {
+      n.portOpen = n.portOpen !== undefined ? n.portOpen : !n.firewall;
+      n.root = !!n.root;
+      n.cracked = !!n.cracked;
+      n.known = !!n.known;
+      n.files = n.files || [];
+    });
+    // 兼容旧存档：补齐后来新增的主线任务
+    state.missions = Array.isArray(state.missions) ? state.missions : [];
+    for (const def of MAIN_MISSIONS) {
+      if (state.missions.some(m => m.id === def.id)) continue;
+      const unlocked = def.id === 'm1'
+        || (def.id === 'm8b' && state.missions.some(m => m.id === 'm8' && m.status === 'done'))
+        || (def.id === 'm_ghost' && state.nodes.some(n => n.ip === '10.0.0.99' && n.known))
+        || (def.id === 'm_hr' && state.nodes.some(n => n.ip === '10.1.0.15' && n.known));
+      state.missions.push({
+        ...def, kind: 'main', status: unlocked ? 'active' : 'locked',
+        usedCrack: false, usedCreds: false, bounced: false, bonusEarned: false,
+      });
+    }
+  } else {
+    state = defaultState();
+  }
+
+  const out = [];
+
+  function say(text, cls) {
+    const s = String(text);
+    for (const line of s.split('\n')) out.push({ text: line, cls: cls || '' });
+  }
+
+  function curNode() {
+    if (!state.nodeIp) return null;
+    return state.nodes.find(n => n.ip === state.nodeIp) || null;
+  }
+
+  function addClues(list) {
+    if (!Array.isArray(list)) return;
+    state.clues = Array.isArray(state.clues) ? state.clues : [];
+    for (const c of list) {
+      if (!state.clues.some(x => x.ip === c.ip && x.user === c.user)) state.clues.push({ ...c });
+    }
+  }
+
+  function nodeByIp(ip) {
+    return state.nodes.find(n => n.ip === ip) || null;
+  }
+
+  function resolveNode(token) {
+    if (!token) return null;
+    const t = String(token).toLowerCase();
+    return state.nodes.find(n => n.ip === token)
+      || state.nodes.find(n => n.hostname.toLowerCase() === t)
+      || null;
+  }
+
+  function subnetOf(ip) {
+    return String(ip).split('.').slice(0, 3).join('.');
+  }
+
+  function priceOf(item) {
+    const disc = Math.min(0.2, Math.max(0, state.rep) * 0.02);
+    return Math.ceil(item.price * (1 - disc));
+  }
+
+  function revealNode(ip) {
+    const n = nodeByIp(ip);
+    if (n && !n.known) {
+      n.known = true;
+      say(`🔎 发现新节点：${n.ip}（${n.hostname}）`, 'info');
+      if (n.ip === '10.1.0.15') unlockMissions(['m_hr']);
+    }
+  }
+
+  // ---------- 任务 ----------
+
+  function initMissions() {
+    if (state.missions.length) return;
+    state.missions = MAIN_MISSIONS.map(m => ({
+      ...m, kind: 'main', status: 'locked',
+      usedCrack: false, usedCreds: false, bounced: false, bonusEarned: false,
+    }));
+    state.emails.push({
+      id: 'welcome',
+      from: 'hacknet@system',
+      subject: '欢迎使用 HackNet 2.0',
+      body: WELCOME_BODY,
+      read: false,
+      time: nowStr(),
+    });
+    unlockMissions(['m1']);
+  }
+
+  function unlockMissions(ids) {
+    for (const id of ids) {
+      const m = state.missions.find(x => x.id === id);
+      if (m && m.status === 'locked') {
+        m.status = 'active';
+        revealNode(m.ip);
+        state.emails.push(missionEmail(m));
+        const story = STORY_EMAILS[id];
+        if (story) {
+          state.emails.push({
+            id: 'story-' + id,
+            from: story.from,
+            subject: story.subject,
+            body: story.body,
+            read: false,
+            time: nowStr(),
+          });
+        }
+        say(`📧 新任务：${m.title}（目标 ${m.ip}）`, 'info');
+      }
+    }
+  }
+
+  function mainMissionUsesFile(ip, file) {
+    return state.missions.some(m => m.kind === 'main' && m.status !== 'done' && m.status !== 'declined' && m.ip === ip && m.file === file);
+  }
+
+  // 悬赏可行性提示：当前缺少哪些程序（只提示，不阻止接受）
+  function offerHint(o) {
+    const n = nodeByIp(o.ip);
+    if (!n) return '';
+    if (n.firewall && !n.portOpen && !state.owned.includes('porthack')) return '需要 PortHack 打开端口';
+    const f = n.files.find(x => x.name === o.file);
+    const needRoot = o.action === 'root' || (f && f.secret);
+    if (needRoot && !n.root && n.lock !== 'none') {
+      const need = LOCK_PROGRAM[n.lock];
+      const hasCreds = (n.creds || []).length > 0;
+      if (!hasCreds && need && !state.owned.includes(need)) return '需要 ' + PROGRAMS[need].name + ' 或登录凭据';
+    }
+    return '';
+  }
+
+  function makeOffer() {
+    const candidates = state.nodes.filter(n => n.known && n.files.length > 0);
+    if (!candidates.length) return null;
+    const used = new Set();
+    for (const o of state.offers) used.add(o.action === 'root' ? o.ip + '|root' : o.ip + '|' + o.file);
+    for (const m of state.missions) {
+      if (m.kind === 'side' && m.status === 'active') used.add(m.action === 'root' ? m.ip + '|root' : m.ip + '|' + m.file);
+    }
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const node = candidates[Math.floor(Math.random() * candidates.length)];
+      const file = node.files[Math.floor(Math.random() * node.files.length)];
+      if (used.has(node.ip + '|' + file.name)) continue;
+      const actions = ['read', 'download'];
+      if (node.lock !== 'none' || node.firewall) actions.push('delete');
+      if (node.lock !== 'none') actions.push('root');
+      let action = actions[Math.floor(Math.random() * actions.length)];
+      if (action === 'delete' && mainMissionUsesFile(node.ip, file.name)) action = 'read';
+      if (action === 'root' && used.has(node.ip + '|root')) continue;
+      const reward = action === 'root'
+        ? 500 + node.security * 300 + Math.floor(Math.random() * 300)
+        : node.security <= 1
+          ? 150 + Math.floor(Math.random() * 100)
+          : 300 + node.security * 250 + Math.floor(Math.random() * 300);
+      const deadline = 150 + node.security * 30 + Math.floor(Math.random() * 60);
+      const actText = action === 'read' ? '读取' : action === 'download' ? '下载' : action === 'root' ? '获取 root' : '删除';
+      return {
+        id: 's' + (++state.offerSeq),
+        kind: 'side',
+        title: action === 'root' ? `获取 ${node.hostname} 的 root` : `${actText} ${file.name}`,
+        ip: node.ip,
+        file: action === 'root' ? '' : file.name,
+        action,
+        reward,
+        deadline,
+        ttl: 180,
+        expiresAt: null,
+        status: 'offer',
+        brief: action === 'root'
+          ? `目标 ${node.ip}，获取 root 权限。限时 ${deadline} 秒。`
+          : `目标 ${node.ip}，${actText}文件 ${file.name}。限时 ${deadline} 秒。`,
+      };
+    }
+    return null;
+  }
+
+  function checkMission(ip, file, action) {
+    for (const m of state.missions) {
+      if (m.status !== 'active') continue;
+      if (m.ip !== ip || m.file !== file || m.action !== action) continue;
+      m.status = 'done';
+      state.money += m.reward;
+      state.earned += m.reward;
+      state.rep += 1;
+      if (m.kind === 'main') state.missionsDone += 1;
+      else state.sideDone += 1;
+      say(`✅ 任务完成：${m.title}  +$${m.reward}`, 'good');
+      if (m.bonus && !m.bonusEarned) {
+        const target = nodeByIp(m.ip);
+        const earned = m.bonus.type === 'bounce'
+          ? m.bounced
+          : (m.usedCreds && !m.usedCrack && !(target && target.cracked));
+        if (earned) {
+          m.bonusEarned = true;
+          state.money += m.bonus.amount;
+          state.earned += m.bonus.amount;
+          state.rep += 1;
+          say(`🏅 挑战达成：${m.bonus.text}  +$${m.bonus.amount}`, 'good');
+        }
+      }
+      if (m.kind === 'main') {
+        if (m.faction) finishBranch(m.faction);
+        unlockMissions(m.unlocks || []);
+      }
+    }
+  }
+
+  function finishBranch(faction) {
+    if (state.ending) return;
+    state.ending = faction;
+    for (const m of state.missions) {
+      if ((m.id === 'm10a' || m.id === 'm10b') && m.status === 'active') m.status = 'declined';
+    }
+    if (faction === 'entropy') {
+      say('【结局 · 熵】证据已被删除。你拿到了 $8000。世界少了一份真相，多了一个沉默的赢家。', 'good');
+    } else {
+      say('【结局 · 守夜人】final.txt 已交给守夜人。真相被公开，你拿到了 $8000。', 'good');
+    }
+    const ghost = state.missions.find(m => m.id === 'm_ghost');
+    if (ghost && ghost.status === 'done') say('（幽灵的遗产已完成——你替前辈走完了这条路。）', 'dim');
+    const gate = state.missions.find(m => m.id === 'm8b');
+    if (gate && gate.status === 'done') say('（黑门已探明——你知道的比委托人多。）', 'dim');
+    say(`—— 结局评级：${computeRating()} · 用时 ${fmtTime(state.playTime || 0)}`, 'info');
+    say(`—— 行动统计：收入 $${state.earned}，支出 $${state.spent}，损失 $${state.lost}，主线完成 ${state.missionsDone}，悬赏完成 ${state.sideDone}，被追踪 ${state.caught} 次，被查抄 ${state.raids} 次。`, 'info');
+  }
+
+  // ---------- 程序与进程 ----------
+
+  function startExe(prog, ip) {
+    const mult = CPU_MULT[Math.min(state.cpuLevel, CPU_MULT.length - 1)] || 1;
+    const duration = Math.max(0.4, prog.duration * mult);
+    const run = { id: ++state.runningSeq, progId: prog.id, ip, remain: duration, total: duration };
+    state.running.push(run);
+    state.ramUsed += prog.ram;
+    return run;
+  }
+
+  function completeExe(run) {
+    const prog = PROGRAMS[run.progId];
+    if (!prog) return;
+    const node = nodeByIp(run.ip);
+    if (prog.id === 'porthack') {
+      if (node) {
+        node.portOpen = true;
+        say(`✓ PortHack 完成：${node.ip} 防火墙已打开。`, 'good');
+      }
+    } else if (CRACK_PROGRAMS.has(prog.id)) {
+      if (node) {
+        node.root = true;
+        node.cracked = true;
+        state.heat = Math.min(100, state.heat + 3 * node.security);
+        for (const m of state.missions) {
+          if (m.status === 'active' && m.ip === node.ip) m.usedCrack = true;
+        }
+        say(`✓ ${prog.name} 成功：${node.ip} 已获得 root 权限。`, 'good');
+        checkMission(node.ip, '', 'root');
+      }
+    } else if (prog.id === 'tracekill') {
+      if (curNode() && state.trace > 0) {
+        state.traceFrozen = 15;
+        say('✓ TraceKill：追踪已冻结 15 秒。', 'good');
+      } else {
+        say('TraceKill 没有目标。', 'dim');
+      }
+    } else if (prog.id === 'logwipe') {
+      const before = state.heat;
+      state.heat = Math.max(0, state.heat - 20);
+      say(`✓ LogWiper：已清除入侵日志，通缉度 ${Math.round(before)} → ${Math.round(state.heat)}。`, 'good');
+    }
+  }
+
+  // ---------- 追踪 / 查抄 ----------
+
+  function traceComplete() {
+    const node = curNode();
+    const loss = Math.min(state.money, 200);
+    state.money -= loss;
+    state.lost += loss;
+    state.caught++;
+    state.heat = Math.min(100, state.heat + 20);
+    for (const r of state.running) state.ramUsed -= PROGRAMS[r.progId].ram;
+    state.running = [];
+    state.nodeIp = null;
+    state.trace = 0;
+    state.traceMax = 0;
+    state.traceFrozen = 0;
+    state.traceWarned = false;
+    state.bounces = [];
+    if (node) {
+      node.portOpen = !node.firewall;
+      node.root = false;
+      node.cracked = false;
+    }
+    say('⚠ 追踪完成！你被追踪到了，连接被强制切断。', 'bad');
+    say(`损失 $${loss}，通缉度 +20，节点 ${node ? node.ip : ''} 已重置。`, 'bad');
+    if (state.heat >= 100) raid();
+  }
+
+  function raid() {
+    const loss = Math.floor(state.money * 0.25);
+    state.money -= loss;
+    state.lost += loss;
+    state.raids += 1;
+    state.heat = 40;
+    for (const r of state.running) state.ramUsed -= PROGRAMS[r.progId].ram;
+    state.running = [];
+    state.nodeIp = null;
+    state.trace = 0;
+    state.traceMax = 0;
+    state.traceFrozen = 0;
+    state.traceWarned = false;
+    state.bounces = [];
+    for (const n of state.nodes) {
+      n.portOpen = !n.firewall;
+      n.root = false;
+      n.cracked = false;
+    }
+    say('🚨 通缉度达到 100，警方查抄了你的设备！', 'bad');
+    say(`损失 $${loss}，所有节点已重置，通缉度回落到 40。`, 'bad');
+    state.emails.push({
+      id: 'news-raid-' + state.raids,
+      from: 'news@city',
+      subject: '【新闻】网络犯罪专案组查获一批设备',
+      body: '本报讯：网络犯罪专案组今日宣布查获一批用于非法入侵的终端设备。\n\n据知情人士透露，嫌疑人目前仍在逃，但警方已掌握部分线索。\n\n（通缉度已回落至 40，所有节点权限被重置。）',
+      read: false,
+      time: nowStr(),
+    });
+  }
+
+  // ---------- 命令 ----------
+
+  function cmdHelp() {
+    say('可用命令：', 'dim');
+    say('  help                    显示本帮助');
+    say('  scan                    扫描当前网段，发现节点');
+    say('  probe <ip>              查看节点详情（防火墙/锁定/追踪）');
+    say('  probe/connect/bounce 的参数也可以写主机名（如 vault、corp-db）');
+    say('  connect <ip> [-u 用户 -p 密码]  连接节点，可带登录凭据');
+    say('  disconnect              断开连接');
+    say('  ls                      列出文件（未连接时列本地文件）');
+    say('  cat <file>              读取文件（未连接时读本地文件）');
+    say('  download <file>         下载远端文件到本地');
+    say('  rm <file>               删除文件（远端需 root；未连接时删本地）');
+    say('  exe <程序> [参数]        运行程序');
+    say('  exes                    查看已拥有的程序');
+    say('  ps                      查看运行中的进程');
+    say('  kill <PID|all>          终止运行中的进程并释放 RAM（PID 用 ps 查看）');
+    say('  bounce <ip>|auto|clear  添加跳板 / 自动补满跳板 / 清除跳板（每跳追踪时间 ×1.5，最多 3 跳）');
+    say('  bounces                 查看跳板链');
+    say('  shop / buy <id>         商店 / 购买');
+    say('  missions                查看任务');
+    say('  jobs                    查看悬赏');
+    say('  accept <id> / decline <id>  接受 / 拒绝悬赏');
+    say('  mail [编号]             查看邮件列表 / 读取某封邮件正文');
+    say('  deliver final.txt       把 final.txt 交给守夜人（第二结局）');
+    say('  sell final.txt          把 final.txt 卖给黑市（第三结局）');
+    say('  whoami                  显示当前用户');
+    say('  stats                   查看统计数据（收入/支出/损失/完成数）');
+    say('  challenges              查看挑战奖励与可选目标的完成情况');
+    say('  hint                    给出当前主线任务的提示');
+    say('  clues                   查看已从文件中发现的登录凭据');
+    say('  sound                   切换音效开关（浏览器中）');
+    say('  ping <主机>             测试与节点的连通性');
+    say('  version                 显示版本信息');
+    say('  save                    手动保存');
+    say('  export / import         导出存档 JSON / 从 JSON 导入存档（浏览器中）');
+    say('  reset confirm           清空存档并重新开始');
+    say('  clear                   清屏');
+  }
+
+  function cmdScan() {
+    const cn = curNode();
+    const prefix = cn ? subnetOf(cn.ip) : '10.0.0';
+    for (const n of state.nodes) {
+      if (subnetOf(n.ip) === prefix) n.known = true;
+    }
+    if (nodeByIp('10.0.0.99').known) unlockMissions(['m_ghost']);
+    if (nodeByIp('10.1.0.15').known) unlockMissions(['m_hr']);
+    say(`正在扫描 ${prefix}.0/24 ...`, 'dim');
+    const known = state.nodes.filter(n => n.known);
+    for (const n of known) {
+      const status = n.portOpen ? '端口开放' : '防火墙';
+      const lockText = n.lock === 'none' ? '' : ` [${LOCK_NAME[n.lock]} 锁定]`;
+      const rootText = n.root ? ' ★已root' : '';
+      const credText = (state.clues || []).some(c => c.ip === n.ip) ? ' 🔑已知凭据' : '';
+      say(`  ${n.ip.padEnd(12)} ${n.hostname.padEnd(14)} 安全 ${n.security}  ${status}${lockText}${rootText}${credText}`, 'info');
+    }
+    say(`已知节点 ${known.length} 个。`, 'dim');
+  }
+
+  function cmdProbe(ip) {
+    if (!ip) { say('用法：probe <ip>', 'warn'); return; }
+    const n = resolveNode(ip);
+    if (!n) { say(`找不到节点：${ip}`, 'bad'); return; }
+    if (!n.known) { say(`节点 ${ip} 尚未发现。先 scan 或从文件线索中找出 IP。`, 'warn'); return; }
+    say(`── probe ${n.ip} (${n.hostname}) ──`, 'dim');
+    say(`安全等级: ${n.security}   基础追踪: ${n.trace}s`, 'info');
+    say(`防火墙: ${n.firewall ? (n.portOpen ? '已打开（PortHack 生效）' : '已启用（需要 exe porthack）') : '无'}`, 'info');
+    if (n.lock === 'none') say('端口: 无锁定', 'info');
+    else say(`端口: ${LOCK_NAME[n.lock]} 锁定（需要 ${PROGRAMS[LOCK_PROGRAM[n.lock]].name} 或登录凭据）`, 'info');
+    if (n.root) say('权限: 已获得 root', 'good');
+    if (n.files.length) say(`文件: ${n.files.map(f => f.name + (f.secret ? '（需 root）' : '')).join(', ')}`, 'info');
+    const known = (state.clues || []).filter(c => c.ip === n.ip);
+    if (known.length) say(`已知凭据: ${known.map(c => c.user + ' / ' + c.pass).join('，')}`, 'info');
+  }
+
+  function cmdConnect(ip, args) {
+    if (!ip) { say('用法：connect <ip> [-u 用户 -p 密码]', 'warn'); return; }
+    if (curNode()) { say(`已经连接到 ${state.nodeIp}，请先 disconnect。`, 'warn'); return; }
+    const node = resolveNode(ip);
+    if (!node) { say(`找不到节点：${ip}。先 scan 查看可用节点。`, 'bad'); return; }
+    if (!node.known) { say(`节点 ${ip} 尚未发现。先 scan 或从文件线索中找出 IP。`, 'warn'); return; }
+    if (!node.portOpen) {
+      say(`✗ 连接被拒绝：${ip} 有防火墙。使用 exe porthack ${ip} 打开端口。`, 'bad');
+      return;
+    }
+
+    let user = null;
+    let pass = null;
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '-u') user = args[++i];
+      else if (args[i] === '-p') pass = args[++i];
+    }
+    let root = node.lock === 'none';
+    if (user || pass) {
+      const ok = (node.creds || []).some(c => c.user === user && c.pass === pass);
+      if (!ok) {
+        say('✗ 认证失败：用户名或密码错误。', 'bad');
+        const known = (state.clues || []).filter(c => c.ip === node.ip);
+        if (known.length) say(`已知凭据: ${known.map(c => c.user + ' / ' + c.pass).join('，')}`, 'info');
+        return;
+      }
+      root = true;
+      say('✓ 凭据验证通过，已获得 root 权限。', 'good');
+    }
+
+    node.root = node.root || root;
+    state.nodeIp = node.ip;
+    for (const m of state.missions) {
+      if (m.status !== 'active' || m.ip !== node.ip) continue;
+      if (user || pass) m.usedCreds = true;
+      m.bounced = state.bounces.length > 0;
+    }
+    const mult = 1 + BOUNCE_MULT * state.bounces.length;
+    const baseTrace = Math.round(node.trace * mult);
+    state.trace = baseTrace;
+    state.traceMax = baseTrace;
+    state.traceFrozen = 0;
+    state.traceWarned = false;
+    say(`正在连接 ${node.ip} (${node.hostname}) ...`, 'dim');
+    say(`[OK] 已连接。权限：${node.root ? 'root' : '只读'}`, 'good');
+    if (node.root) checkMission(node.ip, '', 'root');
+    if (state.bounces.length) say(`跳板 ${state.bounces.length} 跳，追踪时间 ×${mult.toFixed(1)}。`, 'dim');
+    if (baseTrace) say(`追踪计时启动：${baseTrace}s。完成后请及时 disconnect。`, 'warn');
+  }
+
+  function cmdDisconnect() {
+    const n = curNode();
+    if (!n) { say('当前未连接任何节点。', 'warn'); return; }
+    if (state.running.length) {
+      for (const r of state.running) state.ramUsed -= PROGRAMS[r.progId].ram;
+      state.running = [];
+      say('已终止正在运行的程序。', 'dim');
+    }
+    say(`已断开与 ${n.ip} 的连接。`, 'good');
+    state.nodeIp = null;
+    state.trace = 0;
+    state.traceMax = 0;
+    state.traceFrozen = 0;
+    state.traceWarned = false;
+  }
+
+  function cmdLs(arg) {
+    const n = curNode();
+    if (arg === '~' || !n) {
+      say('本地文件（~）：', 'dim');
+      const names = Object.keys(state.local);
+      if (!names.length) { say('  （空）连接节点后用 download <文件> 下载。', 'dim'); return; }
+      for (const name of names) {
+        say(`  ${name.padEnd(16)} 来自 ${state.local[name].from}`, 'info');
+      }
+      return;
+    }
+    say(`${n.hostname} (${n.ip}) 的文件：`, 'dim');
+    if (!n.files.length) { say('  （空）', 'dim'); return; }
+    for (const f of n.files) {
+      const perm = f.secret ? '需要 root' : '可读';
+      say(`  -rw-r--r--  ${f.name.padEnd(16)} ${perm}`, 'info');
+    }
+  }
+
+  function cmdCat(name) {
+    if (!name) { say('用法：cat <文件名>', 'warn'); return; }
+    if (name.startsWith('~')) {
+      const localName = name.slice(1);
+      const lf = state.local[localName];
+      if (!lf) { say(`本地没有文件：${localName}`, 'bad'); return; }
+      say(`── ${localName}（本地）──`, 'dim');
+      say(lf.content, 'info');
+      addClues(lf.creds);
+      return;
+    }
+    const n = curNode();
+    if (!n) {
+      const lf = state.local[name];
+      if (!lf) { say(`本地没有文件：${name}`, 'bad'); return; }
+      say(`── ${name}（本地）──`, 'dim');
+      say(lf.content, 'info');
+      addClues(lf.creds);
+      return;
+    }
+    const f = n.files.find(x => x.name === name);
+    if (!f) { say(`文件不存在：${name}`, 'bad'); return; }
+    if (f.secret && !n.root) {
+      say('✗ 权限不足：该文件需要 root 权限。使用对应破解程序，或 connect -u/-p 使用凭据。', 'bad');
+      return;
+    }
+    say(`── ${f.name} ──`, 'dim');
+    say(f.content, 'info');
+    addClues(f.creds);
+    if (f.reveals) for (const ip of f.reveals) revealNode(ip);
+    checkMission(n.ip, f.name, 'read');
+  }
+
+  function cmdDownload(name) {
+    if (!name) { say('用法：download <文件名>', 'warn'); return; }
+    const n = curNode();
+    if (!n) { say('未连接。先 connect <ip>。', 'warn'); return; }
+    const f = n.files.find(x => x.name === name);
+    if (!f) { say(`文件不存在：${name}`, 'bad'); return; }
+    if (f.secret && !n.root) { say('✗ 权限不足：该文件需要 root 权限。', 'bad'); return; }
+    state.local[name] = { content: f.content, from: n.ip, creds: f.creds || [] };
+    say(`✓ 已下载 ${name} → 本地文件。`, 'good');
+    checkMission(n.ip, name, 'download');
+  }
+
+  function cmdRm(name) {
+    if (!name) { say('用法：rm <文件名>', 'warn'); return; }
+    if (name.startsWith('~')) {
+      const localName = name.slice(1);
+      if (!state.local[localName]) { say(`本地没有文件：${localName}`, 'bad'); return; }
+      delete state.local[localName];
+      say(`已删除本地文件 ${localName}。`, 'good');
+      return;
+    }
+    const n = curNode();
+    if (!n) {
+      if (!state.local[name]) { say(`本地没有文件：${name}`, 'bad'); return; }
+      delete state.local[name];
+      say(`已删除本地文件 ${name}。`, 'good');
+      return;
+    }
+    const idx = n.files.findIndex(x => x.name === name);
+    if (idx < 0) { say(`文件不存在：${name}`, 'bad'); return; }
+    if (!n.root) { say('✗ 权限不足：删除文件需要 root 权限。', 'bad'); return; }
+    const lockedTarget = state.missions.some(m => m.kind === 'main' && m.status === 'locked' && m.ip === n.ip && m.file === name && m.action === 'delete');
+    if (lockedTarget) { say(`✗ ${name} 现在还不能删除（似乎与后续委托有关）。`, 'warn'); return; }
+    n.files.splice(idx, 1);
+    say(`已删除 ${name}。`, 'good');
+    checkMission(n.ip, name, 'delete');
+  }
+
+  function cmdExe(name, arg) {
+    if (!name) { say('用法：exe <程序名> [参数]', 'warn'); return; }
+    const prog = PROGRAMS[name.toLowerCase()];
+    if (!prog) { say(`未知程序：${name}。使用 exes 查看已拥有的程序。`, 'bad'); return; }
+    if (!state.owned.includes(prog.id)) { say(`未拥有程序 ${prog.name}。在商店购买：buy ${prog.id}`, 'bad'); return; }
+    if (state.ramUsed + prog.ram > state.ramMax) {
+      say(`✗ 内存不足：${prog.name} 需要 ${prog.ram}，当前剩余 ${state.ramMax - state.ramUsed}。`, 'bad');
+      return;
+    }
+
+    if (prog.id === 'porthack') {
+      if (!arg) { say('用法：exe porthack <ip>', 'warn'); return; }
+      const node = resolveNode(arg);
+      if (!node) { say(`找不到节点：${arg}`, 'bad'); return; }
+      if (!node.known) { say(`节点 ${arg} 尚未发现，不能对它运行程序。先 scan 或从文件线索中找出 IP。`, 'warn'); return; }
+      if (!node.firewall) { say(`${arg} 没有防火墙，不需要 PortHack。`, 'warn'); return; }
+      if (node.portOpen) { say(`${arg} 的端口已经开放。`, 'warn'); return; }
+      if (state.running.some(r => r.progId === 'porthack' && r.ip === node.ip)) {
+        say('PortHack 正在对该节点运行中。', 'warn'); return;
+      }
+      startExe(prog, node.ip);
+      say(`正在运行 PortHack → ${node.ip} ...`, 'dim');
+      return;
+    }
+
+    if (CRACK_PROGRAMS.has(prog.id)) {
+      const n = curNode();
+      if (!n) { say('需要先连接到节点。', 'warn'); return; }
+      if (n.lock === 'none') { say('该节点没有需要破解的端口。', 'warn'); return; }
+      const expected = prog.id === 'sshcrack' ? 'ssh' : prog.id === 'ftpbounce' ? 'ftp' : 'sql';
+      if (n.lock !== expected) {
+        const need = LOCK_PROGRAM[n.lock];
+        say(`端口不匹配：该节点是 ${LOCK_NAME[n.lock]} 锁定，需要 ${PROGRAMS[need].name}。`, 'bad');
+        return;
+      }
+      if (n.root) { say('已经拥有 root 权限。', 'warn'); return; }
+      if (state.running.some(r => r.progId === prog.id && r.ip === n.ip)) {
+        say(`${prog.name} 正在运行中。`, 'warn'); return;
+      }
+      startExe(prog, n.ip);
+      say(`正在运行 ${prog.name} → ${n.ip} ...`, 'dim');
+      return;
+    }
+
+    if (prog.id === 'tracekill') {
+      if (!curNode() || state.trace <= 0) { say('没有正在进行的追踪。', 'warn'); return; }
+      startExe(prog, state.nodeIp);
+      say('正在运行 TraceKill ...', 'dim');
+      return;
+    }
+
+    if (prog.id === 'logwipe') {
+      if (state.heat <= 0) { say('当前通缉度为 0，不需要清除日志。', 'warn'); return; }
+      startExe(prog, state.nodeIp || 'localhost');
+      say('正在运行 LogWiper ...', 'dim');
+      return;
+    }
+  }
+
+  function cmdExes() {
+    say('── 已拥有的程序 ──', 'dim');
+    if (!state.owned.length) { say('  （无）在商店购买程序：shop', 'dim'); return; }
+    for (const id of state.owned) {
+      const p = PROGRAMS[id];
+      const running = state.running.some(r => r.progId === id) ? ' [运行中]' : '';
+      say(`  ${p.name.padEnd(10)} RAM ${p.ram}  ${p.desc}${running}`, 'info');
+    }
+  }
+
+  function cmdPs() {
+    if (!state.running.length) { say('没有正在运行的程序。', 'dim'); return; }
+    say('PID  程序          剩余', 'dim');
+    for (const r of state.running) {
+      const p = PROGRAMS[r.progId];
+      say(`  ${String(r.id).padEnd(4)} ${(p ? p.name : r.progId).padEnd(12)} ${r.remain.toFixed(1)}s`, 'info');
+    }
+    say('终止进程：kill <PID> 或 kill all', 'dim');
+  }
+
+  function cmdKill(arg) {
+    if (!arg) { say('用法：kill <PID> 或 kill all（PID 用 ps 查看）', 'warn'); return; }
+    if (!state.running.length) { say('没有正在运行的进程。', 'dim'); return; }
+    if (String(arg).toLowerCase() === 'all') {
+      const count = state.running.length;
+      for (const r of state.running) state.ramUsed -= PROGRAMS[r.progId].ram;
+      state.ramUsed = Math.max(0, state.ramUsed);
+      state.running = [];
+      say(`✓ 已终止全部 ${count} 个运行中的进程，RAM 已全部释放。`, 'good');
+      return;
+    }
+    const pid = Number(arg);
+    const r = state.running.find(x => x.id === pid);
+    if (!r) { say(`找不到进程 PID ${arg}，请用 ps 查看当前 PID。`, 'bad'); return; }
+    state.ramUsed = Math.max(0, state.ramUsed - PROGRAMS[r.progId].ram);
+    state.running = state.running.filter(x => x.id !== r.id);
+    say(`✓ 已终止 ${PROGRAMS[r.progId].name}（PID ${r.id}），释放 RAM ${PROGRAMS[r.progId].ram}。`, 'good');
+  }
+
+  function cmdBounce(arg) {
+    if (!arg) {
+      if (!state.bounces.length) { say('跳板链为空。用法：bounce <ip>（需要该节点已 root）', 'dim'); return; }
+      say(`跳板链（${state.bounces.length}/${MAX_BOUNCES} 跳，追踪时间 ×${(1 + BOUNCE_MULT * state.bounces.length).toFixed(1)}）：`, 'dim');
+      for (const ip of state.bounces) {
+        const n = state.nodes.find(x => x.ip === ip);
+        say(`  ${ip}${n ? ' ' + n.hostname : ''}`, 'info');
+      }
+      return;
+    }
+    if (arg === 'clear') {
+      state.bounces = [];
+      say('已清除跳板链。', 'good');
+      return;
+    }
+    if (String(arg).toLowerCase() === 'auto') {
+      const room = MAX_BOUNCES - state.bounces.length;
+      if (room <= 0) { say('跳板链已满（3 跳），可用 bounce clear 清除后重加。', 'warn'); return; }
+      const candidates = state.nodes.filter(n => n.root && !state.bounces.includes(n.ip))
+        .sort((a, b) => b.security - a.security || b.trace - a.trace);
+      if (!candidates.length) { say('没有可加入的已 root 节点，先用程序或凭据拿下节点。', 'warn'); return; }
+      const pick = candidates.slice(0, room);
+      for (const n of pick) state.bounces.push(n.ip);
+      say(`✓ 自动加入 ${pick.length} 个跳板：${pick.map(n => n.ip).join(' → ')}`, 'good');
+      cmdBounce();
+      return;
+    }
+    const n = resolveNode(arg);
+    if (!n) { say(`找不到节点：${arg}`, 'bad'); return; }
+    if (state.bounces.includes(n.ip)) { say('该节点已在跳板链中。', 'warn'); return; }
+    if (state.bounces.length >= MAX_BOUNCES) { say(`跳板链最多 ${MAX_BOUNCES} 跳。`, 'warn'); return; }
+    if (!n.root) { say(`✗ ${arg} 还没有 root 权限，不能作为跳板。`, 'bad'); return; }
+    state.bounces.push(n.ip);
+    say(`✓ 已加入跳板：${n.ip}（当前 ${state.bounces.length} 跳，追踪时间 ×${(1 + BOUNCE_MULT * state.bounces.length).toFixed(1)}）`, 'good');
+  }
+
+  function cmdBounces() {
+    cmdBounce();
+  }
+
+  function cmdShop() {
+    say('── 商店 ──', 'dim');
+    for (const p of Object.values(PROGRAMS)) {
+      const owned = state.owned.includes(p.id) ? ' [已拥有]' : '';
+      say(`  ${p.id.padEnd(10)} $${String(priceOf(p)).padEnd(5)} RAM ${p.ram}  ${p.name}${owned} — ${p.desc}`, 'info');
+    }
+    for (const u of UPGRADE_DEFS) {
+      const owned = u.kind === 'ram' ? state.ramBought[u.id] : state.cpuLevel >= Number(u.id.slice(3));
+      say(`  ${u.id.padEnd(10)} $${String(priceOf(u)).padEnd(5)}  ${u.name}${owned ? ' [已拥有]' : ''} — ${u.desc}`, 'info');
+    }
+    say('使用 buy <id> 购买。声望越高折扣越大（当前 ' + Math.round(Math.min(0.2, Math.max(0, state.rep) * 0.02) * 100) + '%）。', 'dim');
+  }
+
+  function cmdBuy(id) {
+    if (!id) { say('用法：buy <id>', 'warn'); return; }
+    id = id.toLowerCase();
+    if (PROGRAMS[id]) {
+      const p = PROGRAMS[id];
+      if (state.owned.includes(id)) { say(`已经拥有 ${p.name}。`, 'warn'); return; }
+      const price = priceOf(p);
+      if (state.money < price) { say(`✗ 余额不足：需要 $${price}，当前 $${state.money}。`, 'bad'); return; }
+      state.money -= price;
+      state.spent += price;
+      state.owned.push(id);
+      say(`✓ 已购买 ${p.name}（-$${price}）。`, 'good');
+      return;
+    }
+    const up = UPGRADE_DEFS.find(u => u.id === id);
+    if (up) {
+      const price = priceOf(up);
+      if (up.kind === 'ram') {
+        if (state.ramBought[up.id]) { say('已经购买过该升级。', 'warn'); return; }
+        if (state.money < price) { say(`✗ 余额不足：需要 $${price}，当前 $${state.money}。`, 'bad'); return; }
+        state.money -= price;
+        state.spent += price;
+        state.ramMax += up.id === 'ram4' ? 4 : 8;
+        state.ramBought[up.id] = true;
+        say(`✓ 已购买 ${up.name}（-$${price}）。当前内存：${state.ramMax}。`, 'good');
+      } else {
+        const lvl = Number(up.id.slice(3));
+        if (state.cpuLevel >= lvl) { say('已经拥有该等级或更高等级。', 'warn'); return; }
+        if (state.cpuLevel !== lvl - 1) { say(`需要先购买 CPU 升级 ${lvl - 1}。`, 'warn'); return; }
+        if (state.money < price) { say(`✗ 余额不足：需要 $${price}，当前 $${state.money}。`, 'bad'); return; }
+        state.money -= price;
+        state.spent += price;
+        state.cpuLevel = lvl;
+        say(`✓ 已购买 ${up.name}（-$${price}）。程序运行时间系数：${CPU_MULT[lvl]}。`, 'good');
+      }
+      return;
+    }
+    say(`未知商品：${id}。使用 shop 查看商品列表。`, 'bad');
+  }
+
+  function cmdMissions() {
+    say('── 主线任务 ──', 'dim');
+    for (const m of state.missions) {
+      if (m.kind !== 'main') continue;
+      if (m.status === 'locked') { say('  [未解锁] ???', 'dim'); continue; }
+      const st = m.status === 'done' ? '[已完成]' : m.status === 'declined' ? '[已放弃]' : '[进行中]';
+      const act = m.action === 'read' ? '读取' : m.action === 'download' ? '下载' : m.action === 'deliver' ? '交付' : '删除';
+      say(`  ${st} ${m.title} — ${act} ${m.file} @ ${m.ip}  +$${m.reward}`, m.status === 'done' ? 'dim' : 'info');
+      if (m.status === 'active' && m.brief) say(`      ${m.brief}`, 'dim');
+    }
+    const sides = state.missions.filter(m => m.kind === 'side');
+    if (sides.length) {
+      say('── 已接悬赏 ──', 'dim');
+      for (const m of sides) {
+        const st = m.status === 'done' ? '[已完成]' : m.status === 'failed' ? '[已超时]' : '[进行中]';
+        const target = m.action === 'root' ? '获取 root' : m.file;
+        const left = m.status === 'active' && typeof m.expiresAt === 'number'
+          ? `  剩余 ${Math.max(0, Math.round(m.expiresAt))}s` : '';
+        say(`  ${st} ${m.id} ${m.title} — ${target} @ ${m.ip}  +$${m.reward}${left}`, 'info');
+      }
+    }
+    if (state.offers.length) {
+      say('── 可接悬赏（jobs 查看详情）──', 'dim');
+      for (const o of state.offers) {
+        say(`  ${o.id} ${o.title} — $${o.reward}，限时 ${o.deadline}s`, 'info');
+      }
+    }
+  }
+
+  function cmdJobs() {
+    if (!state.offers.length) { say('当前没有可接悬赏，稍等片刻会刷新。', 'dim'); return; }
+    say('── 悬赏板 ──', 'dim');
+    for (const o of state.offers) {
+      const act = o.action === 'read' ? '读取' : o.action === 'download' ? '下载' : '删除';
+      const target = o.action === 'root' ? '获取 root' : `${act} ${o.file}`;
+      say(`  ${o.id} ${o.title} — ${target} @ ${o.ip}  报酬 $${o.reward}  限时 ${o.deadline}s`, 'info');
+      const h = offerHint(o);
+      if (h) say(`      ⚠ ${h}`, 'warn');
+      if (typeof o.ttl === 'number') say(`      在架剩余 ${Math.max(0, Math.round(o.ttl))}s`, 'dim');
+    }
+    say('accept <id> 接受，decline <id> 拒绝。', 'dim');
+  }
+
+  function cmdAccept(id) {
+    if (!id) { say('用法：accept <id>', 'warn'); return; }
+    const oi = state.offers.findIndex(o => o.id === id);
+    if (oi >= 0) {
+      const activeSides = state.missions.filter(m => m.kind === 'side' && m.status === 'active').length;
+      if (activeSides >= MAX_SIDE_ACTIVE) {
+        say(`✗ 同时最多接受 ${MAX_SIDE_ACTIVE} 个支线任务。`, 'bad');
+        return;
+      }
+      const o = state.offers.splice(oi, 1)[0];
+      o.status = 'active';
+      o.expiresAt = o.deadline;
+      state.missions.push(o);
+      say(`✓ 已接受悬赏 ${o.id}：${o.title}（限时 ${o.deadline}s）`, 'good');
+      const h = offerHint(o);
+      if (h) say(`⚠ 注意：${h}。可以先接别的悬赏或去做主线。`, 'warn');
+      return;
+    }
+    const m = state.missions.find(x => x.id === id);
+    if (!m) { say(`找不到任务：${id}`, 'bad'); return; }
+    if (m.status === 'active') { say('任务已在进行中。', 'warn'); return; }
+    if (m.kind === 'main') { say('主线任务自动进行，无需接受。', 'warn'); return; }
+    say('该任务无法接受。', 'warn');
+  }
+
+  function cmdDecline(id) {
+    if (!id) { say('用法：decline <id>', 'warn'); return; }
+    const oi = state.offers.findIndex(o => o.id === id);
+    if (oi >= 0) {
+      state.offers.splice(oi, 1);
+      say(`已拒绝悬赏 ${id}。`, 'dim');
+      return;
+    }
+    say('只有悬赏可以拒绝。', 'warn');
+  }
+
+  function cmdMail(arg) {
+    const unread = state.emails.filter(e => !e.read).length;
+    if (arg) {
+      const idx = Number(arg);
+      if (!Number.isInteger(idx) || idx < 1 || idx > state.emails.length) {
+        say(`没有第 ${arg} 封邮件。`, 'bad');
+        return;
+      }
+      const e = state.emails[idx - 1];
+      e.read = true;
+      say(`── ${idx}. ${e.subject} — ${e.from} (${e.time}) ──`, 'dim');
+      say(e.body, 'info');
+      return;
+    }
+    say(`── 邮件（未读 ${unread} / 共 ${state.emails.length}）──`, 'dim');
+    state.emails.forEach((e, i) => {
+      say(`  ${i + 1}. ${e.read ? ' ' : '*'} ${e.subject}  — ${e.from} (${e.time})`, 'info');
+    });
+    say('输入 mail <编号> 查看正文，或在右侧「邮件」面板查看。', 'dim');
+  }
+
+  function cmdDeliver(name) {
+    if (name !== 'final.txt') { say('用法：deliver final.txt', 'warn'); return; }
+    if (!state.local['final.txt']) { say('✗ 你还没有下载 final.txt。', 'bad'); return; }
+    if (state.ending) { say('一切已经结束。', 'dim'); return; }
+    const m = state.missions.find(x => x.id === 'm10b');
+    if (!m || m.status !== 'active') { say('守夜人的委托当前不可用。', 'warn'); return; }
+    checkMission('10.2.0.9', 'final.txt', 'deliver');
+  }
+
+  function cmdSell(name) {
+    if (name !== 'final.txt') { say('用法：sell final.txt', 'warn'); return; }
+    if (!state.local['final.txt']) { say('✗ 你还没有下载 final.txt。', 'bad'); return; }
+    if (state.ending) { say('一切已经结束。', 'dim'); return; }
+    state.money += 12000;
+    state.earned += 12000;
+    state.ending = 'sell';
+    for (const m of state.missions) {
+      if ((m.id === 'm10a' || m.id === 'm10b') && m.status === 'active') m.status = 'declined';
+    }
+    say('【结局 · 独吞】你把 final.txt 卖给了黑市，拿到 $12000。没有人知道真相，除了你。', 'good');
+    const ghost = state.missions.find(m => m.id === 'm_ghost');
+    if (ghost && ghost.status === 'done') say('（幽灵的遗产已完成——你替前辈走完了这条路。）', 'dim');
+    const gate = state.missions.find(m => m.id === 'm8b');
+    if (gate && gate.status === 'done') say('（黑门已探明——你知道的比委托人多。）', 'dim');
+    say(`—— 行动统计：收入 $${state.earned}，支出 $${state.spent}，损失 $${state.lost}，主线完成 ${state.missionsDone}，悬赏完成 ${state.sideDone}，被追踪 ${state.caught} 次，被查抄 ${state.raids} 次。`, 'info');
+  }
+
+  function cmdWhoami() {
+    const n = curNode();
+    if (n) {
+      say(`root@${n.hostname}（节点 ${n.ip}，权限 ${n.root ? 'root' : '只读'}）`, 'info');
+    } else {
+      say('root@localhost（未连接任何节点）', 'info');
+    }
+  }
+
+  function cmdStats() {
+    say('── 统计 ──', 'dim');
+    say(`  累计收入: $${state.earned}   累计支出: $${state.spent}   累计损失: $${state.lost}`, 'info');
+    say(`  主线完成: ${state.missionsDone}   悬赏完成: ${state.sideDone}   被追踪: ${state.caught}   被查抄: ${state.raids}`, 'info');
+    say(`  当前余额: $${state.money}   通缉度: ${Math.round(state.heat)}   声望: ${state.rep}`, 'info');
+    say(`  游戏时长: ${fmtTime(state.playTime || 0)}`, 'info');
+    say(`  评级: ${computeRating()}（按挑战完成比例）`, 'info');
+  }
+
+  function cmdChallenges() {
+    say('── 挑战 / 可选目标 ──', 'dim');
+    const items = challengeItems();
+    if (!items.length) { say('  （无）', 'dim'); return; }
+    for (const m of items) {
+      const label = m.bonus ? `${m.title}：${m.bonus.text}（+$${m.bonus.amount}）` : `${m.title}（可选任务 +$${m.reward}）`;
+      const done = m.bonus ? m.bonusEarned : m.status === 'done';
+      say(`  ${done ? '✓' : '—'} ${label}`, done ? 'good' : 'dim');
+    }
+    const doneCount = items.filter(m => m.bonus ? m.bonusEarned : m.status === 'done').length;
+    say(`  挑战完成 ${doneCount}/${items.length} · 当前评级 ${computeRating()}`, 'dim');
+  }
+
+  function challengeItems() {
+    return state.missions.filter(m => m.bonus || m.id === 'm_ghost' || m.id === 'm8b' || m.id === 'm_hr');
+  }
+
+  // 结局评级：按挑战 / 可选目标的完成比例给出 C/B/A/S
+  function computeRating() {
+    const items = challengeItems();
+    if (!items.length) return 'C';
+    const done = items.filter(m => m.bonus ? m.bonusEarned : m.status === 'done').length;
+    const ratio = done / items.length;
+    if (ratio >= 0.8) return 'S';
+    if (ratio >= 0.6) return 'A';
+    if (ratio >= 0.35) return 'B';
+    return 'C';
+  }
+
+  function cmdHint() {
+    if (state.money < 300 && !state.owned.length) {
+      say('💡 没钱买程序？悬赏板上的小活（家庭路由器 10.0.0.1）不需要任何程序，accept 后读文件即可回血。', 'info');
+    }
+    const active = state.missions.filter(m => m.kind === 'main' && m.status === 'active');
+    if (!active.length) { say('目前没有进行中的主线任务。', 'dim'); return; }
+    say('── 主线提示 ──', 'dim');
+    for (const m of active) {
+      const h = MISSION_HINTS[m.id];
+      if (h) say(`  ${m.id} ${m.title}：${h}`, 'info');
+    }
+  }
+
+  function cmdPing(arg) {
+    if (!arg) { say('用法：ping <ip 或主机名>', 'warn'); return; }
+    const n = resolveNode(arg);
+    if (!n) { say(`ping: 未知主机 ${arg}`, 'bad'); return; }
+    say(`PING ${n.hostname} (${n.ip}) 56(84) bytes of data.`, 'dim');
+    for (let i = 1; i <= 3; i++) {
+      const ms = (0.2 + Math.random() * 1.3).toFixed(2);
+      say(`64 bytes from ${n.ip}: icmp_seq=${i} ttl=64 time=${ms} ms`, 'info');
+    }
+    say('3 packets transmitted, 3 received, 0% packet loss', 'dim');
+  }
+
+  function cmdClues() {
+    const list = state.clues || [];
+    if (!list.length) {
+      say('还没有发现任何登录凭据。读取文件（cat）时如果里面有账号密码，会自动记在这里。', 'dim');
+      return;
+    }
+    say(`── 已知凭据（${list.length}）──`, 'dim');
+    for (const c of list) {
+      const n = state.nodes.find(x => x.ip === c.ip && x.known);
+      say(`  ${c.ip}${n ? ' ' + n.hostname : ''}  ${c.user} / ${c.pass}`, 'info');
+    }
+    say('用法：connect <ip> -u 用户 -p 密码', 'dim');
+  }
+
+  function submit(raw) {
+    const line = String(raw || '').trim();
+    if (!line) return;
+    say('$ ' + line, 'cmd');
+    const parts = line.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const args = parts.slice(1);
+    switch (cmd) {
+      case 'help': cmdHelp(); break;
+      case 'scan': cmdScan(); break;
+      case 'probe': cmdProbe(args[0]); break;
+      case 'connect': cmdConnect(args[0], args.slice(1)); break;
+      case 'disconnect': cmdDisconnect(); break;
+      case 'ls': cmdLs(args[0]); break;
+      case 'cat': cmdCat(args[0]); break;
+      case 'download': cmdDownload(args[0]); break;
+      case 'rm': cmdRm(args[0]); break;
+      case 'exe': cmdExe(args[0], args[1]); break;
+      case 'exes': cmdExes(); break;
+      case 'whoami': cmdWhoami(); break;
+      case 'stats': cmdStats(); break;
+      case 'challenges': cmdChallenges(); break;
+      case 'hint': cmdHint(); break;
+      case 'clues': cmdClues(); break;
+      case 'ps': cmdPs(); break;
+      case 'kill': cmdKill(args[0]); break;
+      case 'ping': cmdPing(args[0]); break;
+      case 'version': say('HackNet Web 2.0（单文件离线版）', 'info'); break;
+      case 'pwd': say('/home/root', 'info'); break;
+      case 'date': say(new Date().toString(), 'info'); break;
+      case 'sudo': say('你已经是 root 了。', 'info'); break;
+      case 'bounce': cmdBounce(args[0]); break;
+      case 'bounces': cmdBounces(); break;
+      case 'shop': cmdShop(); break;
+      case 'buy': cmdBuy(args[0]); break;
+      case 'missions': cmdMissions(); break;
+      case 'jobs': cmdJobs(); break;
+      case 'accept': cmdAccept(args[0]); break;
+      case 'decline': cmdDecline(args[0]); break;
+      case 'mail': cmdMail(args[0]); break;
+      case 'deliver': cmdDeliver(args[0]); break;
+      case 'sell': cmdSell(args[0]); break;
+      case 'save': say('✓ 存档已写入浏览器本地存储（自动保存已开启）。', 'good'); break;
+      case 'export': say('✓ 已导出存档（浏览器中会下载 JSON 文件）。', 'good'); break;
+      case 'import': say('正在打开存档文件选择器...', 'dim'); break;
+      case 'reset': say('输入 reset confirm 清空存档并重新开始。', 'warn'); break;
+      case 'clear': case 'cls': out.push({ text: '', cls: 'clear' }); break;
+      default: {
+        const sug = suggestCommand(cmd);
+        say(`未知命令：${cmd}。${sug ? `是不是想输入 ${sug}？` : '输入 help 查看命令。'}`, 'bad');
+      }
+    }
+  }
+
+  function tick(dt) {
+    if (dt <= 0) return;
+    if (state.ending) return; // 结局后冻结世界
+    state.tickCount += dt;
+    state.playTime = (state.playTime || 0) + dt;
+
+    // 1. 运行中的程序
+    if (state.running.length) {
+      const finished = [];
+      for (const r of state.running) {
+        r.remain -= dt;
+        if (r.remain <= 0) finished.push(r);
+      }
+      if (finished.length) {
+        state.running = state.running.filter(r => !finished.includes(r));
+        for (const r of finished) {
+          state.ramUsed -= PROGRAMS[r.progId].ram;
+          completeExe(r);
+        }
+      }
+    }
+
+    // 2. 追踪
+    const n = curNode();
+    if (n && state.trace > 0) {
+      if (state.traceFrozen > 0) {
+        state.traceFrozen -= dt;
+        if (state.traceFrozen <= 0) {
+          state.traceFrozen = 0;
+          say('追踪冻结结束。', 'warn');
+        }
+      } else {
+        const heatMult = 1 + Math.min(0.5, Math.floor(state.heat / 25) * 0.1);
+        state.trace -= dt * heatMult;
+        if (state.trace <= 10 && state.trace > 0 && !state.traceWarned) {
+          state.traceWarned = true;
+          say('⚠ 追踪即将完成（剩余不到 10 秒）！尽快 disconnect。', 'warn');
+        }
+        if (state.trace <= 0) traceComplete();
+      }
+    }
+
+    // 3. 支线倒计时
+    for (const m of state.missions) {
+      if (m.kind === 'side' && m.status === 'active' && typeof m.expiresAt === 'number') {
+        m.expiresAt -= dt;
+        if (m.expiresAt <= 0) {
+          m.status = 'failed';
+          state.rep -= 1;
+          state.heat = Math.min(100, state.heat + 5);
+          say(`⏱ 支线任务超时：${m.title}。声望 -1，通缉度 +5。`, 'bad');
+        }
+      }
+    }
+
+    // 4. 通缉度：先判定查抄，再自然衰减
+    if (state.heat >= 100) {
+      raid();
+    } else if (state.heat > 0) {
+      state.heat = Math.max(0, state.heat - dt / 25);
+    }
+
+    // 5. 悬赏刷新（完成 m1 后才开始生成）
+    const m1 = state.missions.find(m => m.id === 'm1');
+    if (m1 && m1.status === 'done') {
+      let expiredAny = false;
+      for (let i = state.offers.length - 1; i >= 0; i--) {
+        const o = state.offers[i];
+        if (typeof o.ttl === 'number') {
+          o.ttl -= dt;
+          if (o.ttl <= 0) {
+            state.offers.splice(i, 1);
+            expiredAny = true;
+            say(`📋 悬赏已过期：${o.id} ${o.title}`, 'dim');
+          }
+        }
+      }
+      if (expiredAny) state.offerTimer = Math.min(state.offerTimer, 0);
+      state.offerTimer -= dt;
+      if (state.offerTimer <= 0) {
+        state.offerTimer = 60;
+        while (state.offers.length < MAX_OFFERS) {
+          const o = makeOffer();
+          if (!o) break;
+          state.offers.push(o);
+          say(`📋 新悬赏：${o.id} ${o.title}（$${o.reward}，限时 ${o.deadline}s）`, 'info');
+        }
+      }
+    }
+  }
+
+  function drain() {
+    return out.splice(0, out.length);
+  }
+
+  function markEmailRead(id) {
+    const e = state.emails.find(x => x.id === id);
+    if (e) e.read = true;
+  }
+
+  function markAllEmailsRead() {
+    for (const e of state.emails) e.read = true;
+  }
+
+  function getStatus() {
+    return {
+      money: state.money,
+      ramUsed: state.ramUsed,
+      ramMax: state.ramMax,
+      cpuLevel: state.cpuLevel,
+      node: curNode() ? {
+        ip: curNode().ip, hostname: curNode().hostname, root: curNode().root,
+        files: curNode().files.map(f => f.name),
+      } : null,
+      trace: Math.max(0, state.trace),
+      traceMax: state.traceMax,
+      traceFrozen: state.traceFrozen,
+      traceWarned: state.traceWarned,
+      running: state.running.map(r => ({ id: r.id, ip: r.ip, name: (PROGRAMS[r.progId] || { name: r.progId }).name, remain: Math.max(0, r.remain), total: r.total })),
+      caught: state.caught,
+      stats: {
+        earned: state.earned, spent: state.spent, lost: state.lost,
+        missionsDone: state.missionsDone, sideDone: state.sideDone, raids: state.raids,
+        playTime: state.playTime || 0,
+        rating: computeRating(),
+      },
+      heat: Math.round(state.heat),
+      rep: state.rep,
+      ending: state.ending,
+      bounces: state.bounces.slice(),
+      missions: state.missions.map(m => ({
+        id: m.id, title: m.title, status: m.status, kind: m.kind, ip: m.ip, file: m.file,
+        action: m.action, reward: m.reward, brief: m.brief, faction: m.faction || null,
+        expiresAt: typeof m.expiresAt === 'number' ? Math.max(0, m.expiresAt) : null,
+        deadline: m.deadline || null,
+        bonus: m.bonus || null, bonusEarned: !!m.bonusEarned,
+      })),
+      offers: state.offers.map(o => ({
+        id: o.id, title: o.title, ip: o.ip, file: o.file, action: o.action,
+        reward: o.reward, deadline: o.deadline, brief: o.brief,
+        ttl: typeof o.ttl === 'number' ? Math.max(0, Math.round(o.ttl)) : null,
+        hint: offerHint(o),
+      })),
+      emails: state.emails.map(e => ({ id: e.id, from: e.from, subject: e.subject, body: e.body, read: e.read, time: e.time, missionId: e.missionId || null })),
+      owned: state.owned.slice(),
+      ramBought: { ...state.ramBought },
+      local: Object.keys(state.local).map(name => ({ name, from: state.local[name].from, content: state.local[name].content })),
+      clues: (state.clues || []).map(c => ({ ...c })),
+      nodes: state.nodes.filter(n => n.known).map(n => ({
+        ip: n.ip, hostname: n.hostname, owner: n.owner, security: n.security,
+        firewall: n.firewall, portOpen: n.portOpen, lock: n.lock, trace: n.trace, root: n.root,
+      })),
+    };
+  }
+
+  function serialize() {
+    const copy = JSON.parse(JSON.stringify({
+      money: state.money, ramMax: state.ramMax, ramUsed: state.ramUsed, running: state.running,
+      runningSeq: state.runningSeq, nodeIp: state.nodeIp, trace: state.trace, traceMax: state.traceMax,
+      traceFrozen: state.traceFrozen, caught: state.caught, heat: state.heat, rep: state.rep,
+      cpuLevel: state.cpuLevel, bounces: state.bounces, nodes: state.nodes, missions: state.missions,
+      offers: state.offers, offerSeq: state.offerSeq, offerTimer: state.offerTimer, emails: state.emails,
+      owned: state.owned, ramBought: state.ramBought, local: state.local, clues: state.clues || [], ending: state.ending,
+      tickCount: state.tickCount, playTime: state.playTime || 0, traceWarned: state.traceWarned,
+      earned: state.earned, spent: state.spent, lost: state.lost,
+      missionsDone: state.missionsDone, sideDone: state.sideDone, raids: state.raids,
+    }));
+    return copy;
+  }
+
+  function shopList() {
+    const items = [];
+    for (const p of Object.values(PROGRAMS)) {
+      items.push({ id: p.id, kind: 'program', name: p.name, price: priceOf(p), basePrice: p.price, ram: p.ram, desc: p.desc });
+    }
+    for (const u of UPGRADE_DEFS) {
+      items.push({ id: u.id, kind: u.kind, name: u.name, price: priceOf(u), basePrice: u.price, desc: u.desc });
+    }
+    return items;
+  }
+
+  initMissions();
+
+  return {
+    state,
+    submit,
+    tick,
+    drain,
+    getStatus,
+    markEmailRead,
+    markAllEmailsRead,
+    computeRating,
+    getShop: shopList,
+    serialize,
+  };
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { createGame, PROGRAMS, NODE_DEFS, MAIN_MISSIONS, UPGRADE_DEFS };
+}
+
+</script>
+<script>
+'use strict';
+
+(function () {
+  const SAVE_KEY = 'hacknet-web-save-v2';
+  const SOUND_KEY = 'hacknet-sound';
+  const ENDING_KEY = 'hacknet-endings';
+  let saved = null;
+  let saveCorrupt = false;
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      try { saved = JSON.parse(raw); } catch (e) { saveCorrupt = true; }
+      if (!saved) saveCorrupt = true;
+    }
+  } catch (e) { saved = null; }
+  const hadSave = !!saved;
+
+  const game = createGame(saved);
+  window.__hacknetGame = game;
+  const $ = (id) => document.getElementById(id);
+  const terminalEl = $('terminal');
+  const inputEl = $('cmd');
+  const promptEl = $('prompt');
+
+  let bootDone = false;
+  let currentTab = 'mail';
+  let mailSel = null;
+  let fileSel = null;
+  const history = [];
+  try {
+    const rawHist = JSON.parse(localStorage.getItem('hacknet-history') || '[]');
+    if (Array.isArray(rawHist)) for (const h of rawHist.slice(-50)) if (typeof h === 'string') history.push(h);
+  } catch (e) {}
+  let histIdx = history.length;
+
+  // ---------- 音效（WebAudio 合成，无外部文件） ----------
+  let soundOn = true;
+  try { if (localStorage.getItem(SOUND_KEY) === '0') soundOn = false; } catch (e) {}
+  let audioCtx = null;
+  let lastAlarm = 0;
+  const defaultTitle = document.title;
+  let lastDocTitle = defaultTitle;
+
+  function ac() {
+    if (!soundOn) return null;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+
+  function tone(freq, dur, type, gain, delay) {
+    const c = ac();
+    if (!c) return;
+    try {
+      const t0 = c.currentTime + (delay || 0);
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type || 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain || 0.04, t0 + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g);
+      g.connect(c.destination);
+      o.start(t0);
+      o.stop(t0 + dur + 0.03);
+    } catch (e) {}
+  }
+
+  const SFX = {
+    ok() { tone(660, 0.06, 'square', 0.035); tone(990, 0.08, 'square', 0.035, 0.07); },
+    error() { tone(140, 0.16, 'sawtooth', 0.05); },
+    scan() { tone(440, 0.05, 'sine', 0.03); tone(660, 0.05, 'sine', 0.03, 0.06); tone(880, 0.07, 'sine', 0.03, 0.12); },
+    connect() { tone(520, 0.05, 'triangle', 0.04); tone(780, 0.07, 'triangle', 0.04, 0.06); },
+    disconnect() { tone(600, 0.05, 'triangle', 0.04); tone(400, 0.08, 'triangle', 0.04, 0.06); },
+    buy() { tone(900, 0.05, 'square', 0.03); tone(1200, 0.06, 'square', 0.03, 0.06); },
+    mission() {
+      tone(523, 0.09, 'triangle', 0.06);
+      tone(659, 0.09, 'triangle', 0.06, 0.09);
+      tone(784, 0.18, 'triangle', 0.06, 0.18);
+    },
+    alarm() { tone(880, 0.09, 'square', 0.045); },
+    notify() { tone(740, 0.06, 'sine', 0.04); tone(880, 0.08, 'sine', 0.04, 0.08); },
+    ending() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.07, i * 0.16)); },
+  };
+
+  function updateSoundButton() {
+    const btn = $('sound-toggle');
+    if (btn) {
+      btn.textContent = soundOn ? '🔊' : '🔇';
+      btn.title = soundOn ? '音效：开（点击关闭）' : '音效：关（点击开启）';
+      btn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
+    }
+  }
+  const soundBtn = $('sound-toggle');
+  if (soundBtn) {
+    soundBtn.onclick = () => {
+      soundOn = !soundOn;
+      try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (e) {}
+      updateSoundButton();
+      if (soundOn) SFX.ok();
+    };
+  }
+  updateSoundButton();
+
+  const COMMANDS = [
+    'help', 'scan', 'probe', 'connect', 'disconnect', 'ls', 'cat', 'download', 'rm',
+    'exe', 'exes', 'ps', 'kill', 'bounce', 'bounces', 'shop', 'buy', 'missions', 'jobs',
+    'accept', 'decline', 'mail', 'deliver', 'sell', 'whoami', 'stats', 'save', 'export', 'import',
+    'challenges', 'hint', 'clues', 'sound', 'ping', 'pwd', 'date', 'sudo', 'cls', 'reset', 'clear',
+    'version',
+  ];
+
+  function completeInput() {
+    const val = inputEl.value;
+    if (!val || !bootDone) return;
+    const parts = val.split(/\s+/);
+    const cmd = parts[0].toLowerCase();
+    const prefix = parts[parts.length - 1];
+    const isFirst = parts.length === 1;
+    const s = game.getStatus();
+    let candidates = [];
+    if (isFirst) {
+      candidates = COMMANDS.filter(c => c.startsWith(prefix.toLowerCase()));
+    } else {
+          const argCmds = ['cat', 'download', 'rm', 'probe', 'connect', 'bounce', 'exe', 'buy', 'accept', 'decline', 'deliver', 'sell', 'ping', 'kill'];
+      if (argCmds.includes(cmd)) {
+        let pool = [];
+        if (cmd === 'cat' || cmd === 'download' || cmd === 'rm') {
+          pool = s.local.map(f => f.name).concat(s.node ? s.node.files : []);
+        } else if (cmd === 'probe' || cmd === 'connect' || cmd === 'bounce' || cmd === 'ping') {
+          pool = s.nodes.flatMap(n => [n.ip, n.hostname]);
+          if (cmd === 'bounce') pool = pool.concat(['auto', 'clear']);
+        } else if (cmd === 'accept' || cmd === 'decline') {
+          pool = s.offers.map(o => o.id);
+        } else if (cmd === 'buy') {
+          pool = game.getShop().map(i => i.id);
+        } else if (cmd === 'exe') {
+          pool = s.owned;
+        } else if (cmd === 'kill') {
+          pool = s.running.map(r => String(r.id)).concat(['all']);
+        }
+        candidates = [...new Set(pool)].filter(x => x.startsWith(prefix));
+      }
+    }
+    if (!candidates.length) return;
+    if (candidates.length === 1) {
+      if (isFirst) inputEl.value = candidates[0] + ' ';
+      else inputEl.value = parts.slice(0, -1).join(' ') + ' ' + candidates[0];
+    } else {
+      printLine(candidates.join('  '), 'dim');
+    }
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+  function recordEnding(ending) {
+    const list = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(ENDING_KEY) || '[]');
+      if (Array.isArray(raw)) for (const e of raw) if (typeof e === 'string' && !list.includes(e)) list.push(e);
+    } catch (e) {}
+    if (ending && !list.includes(ending)) {
+      list.push(ending);
+      try { localStorage.setItem(ENDING_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+    return list;
+  }
+
+  function saveNow() {
+    if (window.__hacknetSkipSave) return;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(game.serialize())); } catch (e) {}
+  }
+
+  function printLine(text, cls) {
+    const div = document.createElement('div');
+    div.className = 'line' + (cls ? ' ' + cls : '');
+    if (cls === 'cmd') {
+      div.innerHTML = '<span class="prompt-mark">$</span> ' + esc(String(text).slice(2));
+    } else {
+      div.textContent = text;
+    }
+    terminalEl.appendChild(div);
+    terminalEl.scrollTop = terminalEl.scrollHeight;
+  }
+
+  function flush() {
+    const lines = game.drain();
+    if (!lines.length) return false;
+    for (const l of lines) {
+      if (l.cls === 'clear') { terminalEl.innerHTML = ''; continue; }
+      printLine(l.text, l.cls);
+      if (l.text.includes('【结局')) SFX.ending();
+      else if (l.text.includes('任务完成') || l.text.includes('挑战达成')) SFX.mission();
+      else if (l.text.includes('完成：')) SFX.ok();
+      else if (l.text.includes('新悬赏') || l.text.includes('新任务') || l.text.includes('发现新节点')) SFX.notify();
+      else if (l.text.includes('正在扫描')) SFX.scan();
+      else if (l.text.includes('已连接')) SFX.connect();
+      else if (l.text.includes('已断开')) SFX.disconnect();
+      else if (l.text.includes('已购买')) SFX.buy();
+      else if (l.cls === 'bad') SFX.error();
+      else if (/^✓/.test(l.text)) SFX.ok();
+    }
+    renderPanel();
+    return true;
+  }
+
+  function renderStatus() {
+    const s = game.getStatus();
+    $('stat-money').textContent = '$' + s.money;
+    $('stat-ram').textContent = `RAM ${s.ramUsed}/${s.ramMax}`;
+    $('stat-cpu').textContent = `CPU Lv${s.cpuLevel}`;
+    $('stat-heat').textContent = `HEAT ${s.heat}`;
+    $('stat-heat').className = s.heat >= 75 ? 'hot' : s.heat >= 40 ? 'warm' : '';
+    $('stat-run').textContent = s.running.length
+      ? s.running.map(r => `${r.name} ${r.remain.toFixed(1)}s`).join('  ')
+      : '';
+    const traceEl = $('stat-trace');
+    if (s.node && s.traceMax > 0) {
+      const pct = Math.max(0, s.trace / s.traceMax);
+      const level = pct < 0.25 ? 'low' : pct < 0.5 ? 'mid' : 'high';
+      traceEl.className = 'trace active ' + level;
+      traceEl.innerHTML = `<span class="trace-label">TRACE</span><span class="trace-bar"><span class="trace-fill" style="width:${(pct * 100).toFixed(1)}%"></span></span><span class="trace-time">${s.trace.toFixed(1)}s${s.traceFrozen > 0 ? ' ❄' : ''}${s.bounces.length ? ' ⇄' + s.bounces.length : ''}</span>`;
+    } else {
+      traceEl.className = 'trace idle';
+      traceEl.textContent = 'TRACE —';
+    }
+    if (s.node && s.trace > 0 && s.trace <= 10) {
+      const now = performance.now();
+      if (now - lastAlarm > 900) {
+        lastAlarm = now;
+        SFX.alarm();
+      }
+    }
+    let wantTitle = defaultTitle;
+    if (s.node && s.trace > 0 && s.traceMax > 0) {
+      const tag = s.trace <= 15 && (Math.floor(performance.now() / 500) % 2 === 0) ? '🚨 TRACE' : '⚠ TRACE';
+      wantTitle = `${tag} ${s.trace.toFixed(0)}s · HACKNET`;
+    }
+    if (wantTitle !== lastDocTitle) {
+      lastDocTitle = wantTitle;
+      document.title = wantTitle;
+    }
+    const host = s.node ? s.node.hostname : 'localhost';
+    promptEl.textContent = `root@${host}:~$`;
+    $('stat-user').textContent = `root@${host}`;
+    const endingEl = $('stat-ending');
+    endingEl.textContent = s.ending ? `结局：${s.ending === 'entropy' ? '熵' : s.ending === 'nightwatch' ? '守夜人' : '独吞'}` : '';
+    endingEl.className = s.ending ? 'ending-on' : '';
+    const banner = $('ending-banner');
+    if (s.ending) {
+      const name = s.ending === 'entropy' ? '熵' : s.ending === 'nightwatch' ? '守夜人' : '独吞';
+      if (banner.dataset.ending !== s.ending) {
+        banner.dataset.ending = s.ending;
+        const unlocked = recordEnding(s.ending);
+        const list = ['entropy', 'nightwatch', 'sell']
+          .map(k => (unlocked.includes(k) ? '✓' : '—') + (k === 'entropy' ? '熵' : k === 'nightwatch' ? '守夜人' : '独吞'))
+          .join(' ');
+        const mins = Math.floor((s.stats.playTime || 0) / 60);
+        const secs = Math.floor((s.stats.playTime || 0) % 60);
+        banner.innerHTML = `结局 · ${name} — 故事到此为止。已解锁结局 ${unlocked.length}/3（${list}）。评级 ${s.stats.rating} · 用时 ${mins} 分 ${secs} 秒。世界已冻结，可以自由查看，或 <button class="mini-btn" id="restart-btn">重新开始</button>（也可输入 reset confirm）`;
+        const restart = $('restart-btn');
+        if (restart) {
+          restart.onclick = () => {
+            window.__hacknetSkipSave = true;
+            try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+            location.reload();
+          };
+        }
+      }
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+      delete banner.dataset.ending;
+    }
+    const unread = s.emails.filter(e => !e.read).length;
+    $('badge-mail').textContent = unread ? String(unread) : '';
+    $('badge-missions').textContent = s.offers.length ? String(s.offers.length) : '';
+    $('badge-files').textContent = s.local.length ? String(s.local.length) : '';
+  }
+
+  function renderMail(s) {
+    const el = $('panel-mail');
+    let html = '';
+    if (!s.emails.length) {
+      html = '<div class="empty">没有邮件</div>';
+    } else {
+      const unread = s.emails.filter(e => !e.read).length;
+      if (unread) html += `<div class="mail-actions"><button class="mini-btn read-all-btn">全部已读（${unread}）</button></div>`;
+      html += '<div class="mail-list">';
+      for (const e of [...s.emails].reverse()) {
+        html += `<div class="mail-item${e.read ? '' : ' unread'}${mailSel === e.id ? ' sel' : ''}" data-id="${esc(e.id)}" tabindex="0" role="button">
+          <div class="mail-subject">${esc(e.subject)}</div>
+          <div class="mail-meta">${esc(e.from)} · ${esc(e.time)}</div>
+        </div>`;
+      }
+      html += '</div>';
+      const sel = s.emails.find(e => e.id === mailSel);
+      if (sel) {
+        html += `<div class="mail-body">
+          <div class="mail-body-title">${esc(sel.subject)}</div>
+          <div class="mail-body-meta">来自 ${esc(sel.from)} · ${esc(sel.time)}</div>
+          <pre class="mail-body-text">${esc(sel.body)}</pre>
+        </div>`;
+      }
+    }
+    el.innerHTML = html;
+    el.querySelectorAll('.mail-item').forEach(item => {
+      const open = () => {
+        mailSel = item.dataset.id;
+        game.markEmailRead(mailSel);
+        renderPanel();
+        renderStatus();
+        saveNow();
+      };
+      item.onclick = open;
+      item.onkeydown = (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); }
+      };
+    });
+    const readAll = el.querySelector('.read-all-btn');
+    if (readAll) readAll.onclick = () => { game.markAllEmailsRead(); renderPanel(); renderStatus(); saveNow(); };
+  }
+
+  function renderMissions(s) {
+    const el = $('panel-missions');
+    let html = '';
+    const mains = s.missions.filter(m => m.kind === 'main');
+    const sides = s.missions.filter(m => m.kind === 'side');
+    const doneMains = mains.filter(m => m.status === 'done').length;
+    html += `<h4 class="panel-h">主线与可选（已完成 ${doneMains}/${mains.length}） <button class="mini-btn hint-btn" title="查看当前主线提示">提示</button></h4>`;
+    const chItems = mains.filter(m => m.bonus || m.id === 'm_ghost' || m.id === 'm8b' || m.id === 'm_hr');
+    const chDone = chItems.filter(m => m.bonus ? m.bonusEarned : m.status === 'done').length;
+    html += `<div class="shop-note">挑战进度 ${chDone}/${chItems.length} · 当前评级 ${s.stats.rating}</div>`;
+    for (const m of mains) {
+      if (m.status === 'locked') continue;
+      const done = m.status === 'done';
+      const declined = m.status === 'declined';
+      const act = m.action === 'read' ? '读取' : m.action === 'download' ? '下载' : m.action === 'deliver' ? '交付' : '删除';
+      const badge = done ? '<span class="badge done">已完成</span>'
+        : declined ? '<span class="badge declined">已放弃</span>'
+        : '<span class="badge active">进行中</span>';
+      html += `<div class="mission${done || declined ? ' done' : ''}">
+        <div class="mission-title">${esc(m.title)} ${badge}</div>
+        <div class="mission-desc">${esc(m.ip)} · ${act} <code>${esc(m.file)}</code></div>
+        <div class="mission-brief">${esc(m.brief)}</div>
+        <div class="mission-reward">报酬 +$${m.reward}</div>
+        ${m.bonus ? `<div class="mission-bonus">挑战：${esc(m.bonus.text)} +$${m.bonus.amount}${m.bonusEarned ? ' ✓' : ''}</div>` : ''}
+        ${m.id === 'm10b' && !done && s.local.some(f => f.name === 'final.txt') ? `<div class="mission-actions"><button class="mini-btn deliver-btn">交付 final.txt</button></div>` : ''}
+      </div>`;
+    }
+    const lockedCount = mains.filter(m => m.status === 'locked').length;
+    if (lockedCount) html += `<div class="empty mission-locked-note">…… 还有 ${lockedCount} 个未解锁任务</div>`;
+    if (sides.length) {
+      html += '<h4 class="panel-h">已接悬赏</h4>';
+      for (const m of sides) {
+        const done = m.status === 'done';
+        const failed = m.status === 'failed';
+        const left = m.expiresAt != null ? `剩余 ${m.expiresAt.toFixed(1)}s` : '';
+        html += `<div class="mission${done || failed ? ' done' : ''}">
+          <div class="mission-title">${esc(m.id)} ${esc(m.title)} <span class="badge ${done ? 'done' : failed ? 'failed' : 'active'}">${done ? '已完成' : failed ? '已超时' : '进行中'}</span></div>
+          <div class="mission-desc">${esc(m.ip)} · ${m.action === 'root' ? '获取 root 权限' : esc(m.file)}</div>
+          <div class="mission-reward">报酬 +$${m.reward} ${left ? ' · ' + left : ''}</div>
+        </div>`;
+      }
+    }
+    html += '<h4 class="panel-h">悬赏板</h4>';
+    if (!s.offers.length) {
+      html += '<div class="empty">暂时没有可接悬赏</div>';
+    } else {
+      for (const o of s.offers) {
+        const act = o.action === 'read' ? '读取' : o.action === 'download' ? '下载' : '删除';
+        html += `<div class="mission offer">
+          <div class="mission-title">${esc(o.id)} ${esc(o.title)}</div>
+          <div class="mission-desc">${esc(o.ip)} · ${o.action === 'root' ? '获取 root 权限' : act + ' <code>' + esc(o.file) + '</code>'}</div>
+          <div class="mission-reward">报酬 +$${o.reward} · 限时 ${o.deadline}s${o.ttl != null ? ` · 在架 ${o.ttl}s` : ''}</div>
+          ${o.hint ? `<div class="offer-hint">⚠ ${esc(o.hint)}</div>` : ''}
+          <div class="mission-actions">
+            <button class="mini-btn accept-btn" data-id="${esc(o.id)}">接受</button>
+            <button class="mini-btn decline-btn" data-id="${esc(o.id)}">拒绝</button>
+          </div>
+        </div>`;
+      }
+    }
+    el.innerHTML = html;
+    el.querySelectorAll('.accept-btn').forEach(btn => {
+      btn.onclick = () => { game.submit('accept ' + btn.dataset.id); flush(); renderStatus(); saveNow(); };
+    });
+    el.querySelectorAll('.decline-btn').forEach(btn => {
+      btn.onclick = () => { game.submit('decline ' + btn.dataset.id); flush(); renderStatus(); saveNow(); };
+    });
+    el.querySelectorAll('.deliver-btn').forEach(btn => {
+      btn.onclick = () => { game.submit('deliver final.txt'); flush(); renderStatus(); saveNow(); };
+    });
+    const hintBtn = el.querySelector('.hint-btn');
+    if (hintBtn) hintBtn.onclick = () => { game.submit('hint'); flush(); renderStatus(); saveNow(); };
+  }
+
+  function renderShop(s) {
+    const el = $('panel-shop');
+    const items = game.getShop();
+    let html = `<div class="shop-note">余额 $${s.money} · 内存 ${s.ramUsed}/${s.ramMax} · CPU Lv${s.cpuLevel} · 声望 ${s.rep}（折扣 ${Math.round(Math.min(0.2, Math.max(0, s.rep) * 0.02) * 100)}%）</div>`;
+    for (const it of items) {
+      let owned;
+      if (it.kind === 'program') owned = s.owned.includes(it.id);
+      else if (it.kind === 'ram') owned = !!s.ramBought[it.id];
+      else owned = s.cpuLevel >= Number(it.id.slice(3));
+      const canBuy = !owned && s.money >= it.price;
+      html += `<div class="shop-item${owned ? ' owned' : ''}">
+        <div class="shop-head"><span class="shop-name">${esc(it.name)}</span><span class="shop-price">$${it.price}${it.price !== it.basePrice ? ` <s>$${it.basePrice}</s>` : ''}</span></div>
+        <div class="shop-desc">${esc(it.desc)}${it.ram ? ' · 内存 ' + it.ram : ''}</div>
+        <button class="buy-btn" data-id="${esc(it.id)}" ${canBuy ? '' : 'disabled'}>${owned ? '已拥有' : '购买'}</button>
+      </div>`;
+    }
+    el.innerHTML = html;
+    el.querySelectorAll('.buy-btn').forEach(btn => {
+      btn.onclick = () => {
+        game.submit('buy ' + btn.dataset.id);
+        flush();
+        renderStatus();
+        saveNow();
+      };
+    });
+  }
+
+  function renderNetwork(s) {
+    const el = $('panel-network');
+    let html = `<div class="shop-note">已发现节点 · 点击「跳板」把已 root 的节点加入跳板链
+      <button class="mini-btn scan-btn">扫描当前网段</button>
+      ${s.node ? '<button class="mini-btn disconnect-btn">断开连接</button>' : ''}
+      ${s.bounces.length ? '<button class="mini-btn bounce-clear-btn">清空跳板</button>' : ''}
+    </div>`;
+    const groups = {};
+    for (const n of s.nodes) {
+      const prefix = n.ip.split('.').slice(0, 3).join('.') + '.0/24';
+      (groups[prefix] = groups[prefix] || []).push(n);
+    }
+    for (const prefix of Object.keys(groups).sort()) {
+      html += `<h4 class="panel-h">网段 ${esc(prefix)}（${groups[prefix].length} 个已知节点）</h4>`;
+      for (const n of groups[prefix]) {
+        const lockText = n.lock === 'none' ? '无锁定' : `${n.lock.toUpperCase()} 锁定`;
+        const status = n.portOpen ? '端口开放' : '防火墙';
+        const inBounce = s.bounces.includes(n.ip);
+        const knownClue = (s.clues || []).find(c => c.ip === n.ip);
+        const isCur = !!(s.node && s.node.ip === n.ip);
+        const runningHere = (s.running || []).filter(r => r.ip === n.ip);
+        const runText = runningHere.length ? ` · 运行中: ${runningHere.map(r => `${r.name} ${r.remain.toFixed(1)}s`).join('，')}` : '';
+        html += `<div class="node-item${isCur ? ' current' : ''}">
+          <div class="node-head"><span><span class="node-ip">${esc(n.ip)}</span> <span class="node-host">${esc(n.hostname)}</span></span>${isCur ? '<span class="badge active">已连接</span>' : ''}</div>
+          <div class="node-meta">安全 ${n.security} · ${status} · ${lockText} · 追踪 ${n.trace}s${n.root ? ' · ★已root' : ''}${knownClue ? ' · 🔑已知凭据' : ''}${runText}</div>
+          <div class="node-actions">
+            <button class="mini-btn probe-btn" data-ip="${esc(n.ip)}">探测</button>
+            ${n.portOpen ? `<button class="mini-btn connect-btn" data-ip="${esc(n.ip)}"${knownClue ? ` data-user="${esc(knownClue.user)}" data-pass="${esc(knownClue.pass)}"` : ''}>${knownClue ? '凭据连接' : '连接'}</button>` : ''}
+            ${n.root && !inBounce ? `<button class="mini-btn bounce-btn" data-ip="${esc(n.ip)}">加入跳板</button>` : ''}
+            ${inBounce ? '<span class="badge active">跳板中</span>' : ''}
+            ${runningHere.map(r => `<button class="mini-btn kill-run-btn" data-pid="${r.id}" title="终止进程并释放 RAM">终止 ${esc(r.name)}</button>`).join('')}
+          </div>
+        </div>`;
+      }
+    }
+    el.innerHTML = html;
+    el.querySelectorAll('.bounce-btn').forEach(btn => {
+      btn.onclick = () => { game.submit('bounce ' + btn.dataset.ip); flush(); renderStatus(); saveNow(); };
+    });
+    el.querySelectorAll('.connect-btn').forEach(btn => {
+      btn.onclick = () => {
+        const cmd = btn.dataset.user
+          ? `connect ${btn.dataset.ip} -u ${btn.dataset.user} -p ${btn.dataset.pass}`
+          : 'connect ' + btn.dataset.ip;
+        game.submit(cmd); flush(); renderStatus(); saveNow();
+      };
+    });
+    el.querySelectorAll('.probe-btn').forEach(btn => {
+      btn.onclick = () => { game.submit('probe ' + btn.dataset.ip); flush(); renderStatus(); saveNow(); };
+    });
+    el.querySelectorAll('.kill-run-btn').forEach(btn => {
+      btn.onclick = () => { game.submit('kill ' + btn.dataset.pid); flush(); renderStatus(); saveNow(); };
+    });
+    const scanBtn = el.querySelector('.scan-btn');
+    if (scanBtn) scanBtn.onclick = () => { game.submit('scan'); flush(); renderStatus(); saveNow(); };
+    const discBtn = el.querySelector('.disconnect-btn');
+    if (discBtn) discBtn.onclick = () => { game.submit('disconnect'); flush(); renderStatus(); saveNow(); };
+    const bcBtn = el.querySelector('.bounce-clear-btn');
+    if (bcBtn) bcBtn.onclick = () => { game.submit('bounce clear'); flush(); renderStatus(); saveNow(); };
+  }
+
+  function renderFiles(s) {
+    const el = $('panel-files');
+    let html = '';
+    if (!s.local.length) {
+      html = '<div class="empty">本地还没有下载的文件。连接节点后用 download &lt;文件名&gt; 下载。</div>';
+    } else {
+      for (const f of s.local) {
+        const open = fileSel === f.name;
+        html += `<div class="file-item">
+          <div class="file-head" data-name="${esc(f.name)}"><span>${esc(f.name)}</span><span class="file-from">来自 ${esc(f.from)} <button class="mini-btn del-file-btn" data-name="${esc(f.name)}" title="删除本地文件">删除</button></span></div>
+          ${open ? `<pre class="file-content">${esc(f.content)}</pre>` : ''}
+        </div>`;
+      }
+    }
+    html += '<h4 class="panel-h">已知凭据</h4>';
+    if (!s.clues || !s.clues.length) {
+      html += '<div class="empty">读取文件时发现的账号密码会显示在这里。</div>';
+    } else {
+      for (const c of s.clues) {
+        const node = (s.nodes || []).find(n => n.ip === c.ip);
+        html += `<div class="clue-item" data-ip="${esc(c.ip)}" data-user="${esc(c.user)}" data-pass="${esc(c.pass)}" title="点击填入连接命令" tabindex="0" role="button"><code>${esc(c.ip)}</code>${node ? ' ' + esc(node.hostname) : ''} ${esc(c.user)} / ${esc(c.pass)}</div>`;
+      }
+    }
+    el.innerHTML = html;
+    el.querySelectorAll('.file-head').forEach(h => {
+      h.onclick = () => { fileSel = fileSel === h.dataset.name ? null : h.dataset.name; renderPanel(); };
+    });
+    el.querySelectorAll('.del-file-btn').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        game.submit('rm ~' + btn.dataset.name);
+        if (fileSel === btn.dataset.name) fileSel = null;
+        flush();
+        renderStatus();
+        saveNow();
+      };
+    });
+    el.querySelectorAll('.clue-item').forEach(item => {
+      const fill = () => {
+        inputEl.value = `connect ${item.dataset.ip} -u ${item.dataset.user} -p ${item.dataset.pass}`;
+        inputEl.focus();
+      };
+      item.onclick = fill;
+      item.onkeydown = (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); fill(); }
+      };
+    });
+  }
+
+  const HELP_HTML = `
+    <div class="help">
+      <h4>基本流程</h4>
+      <ol>
+        <li><code>scan</code> 扫描当前网段，<code>probe &lt;ip 或主机名&gt;</code> 查看节点详情</li>
+        <li><code>connect &lt;ip 或主机名&gt;</code> 连接节点（有防火墙先用 <code>exe porthack &lt;ip&gt;</code>）</li>
+        <li>需要 root 时用对应程序破解端口，或 <code>connect &lt;ip&gt; -u 用户 -p 密码</code> 用找到的凭据</li>
+        <li><code>ls</code> / <code>cat &lt;文件&gt;</code> / <code>download &lt;文件&gt;</code> / <code>rm &lt;文件&gt;</code>；连接时用 <code>~</code> 访问本地文件（如 <code>cat ~final.txt</code>）</li>
+        <li><code>disconnect</code> 断开连接，停止追踪</li>
+      </ol>
+      <h4>新机制</h4>
+      <ul>
+        <li><b>跳板</b>：<code>bounce &lt;ip&gt;</code>（该节点需已 root）或 <code>bounce auto</code>（自动按安全等级补满已 root 跳板），每跳追踪时间 ×1.5，最多 3 跳；<code>bounce clear</code> 清除。</li>
+        <li><b>通缉度 HEAT</b>：追踪超时 +20、破解节点 +3×安全等级、悬赏超时 +5；每 25 秒自然 -1；通缉度越高追踪消耗越快（每 25 点 +10%，最多 +50%）；满 100 会被查抄（损失 25% 资金、全部节点重置、通缉度回到 40）。</li>
+        <li><b>程序</b>：PortHack 开端口；SSHCrack / FTPBounce / SQL_Inject 破解对应锁定；TraceKill 冻结追踪 15 秒；LogWiper 让通缉度 -20。</li>
+        <li><b>悬赏</b>：<code>jobs</code> 查看、<code>accept &lt;id&gt;</code> 接受、<code>decline &lt;id&gt;</code> 拒绝；同时最多 2 个，限时未完成会失败；未接受的悬赏 180 秒后过期。</li>
+        <li><b>线索</b>：文件里可能写着别的节点 IP 和登录凭据，读文件会标记「发现新节点」。</li>
+        <li><b>挑战奖励</b>：m2 使用跳板 +$300；m6 及之后用凭据登录且未破解节点 +$500（m10 各 +$1000）。</li>
+        <li><b>统计</b>：<code>stats</code> 查看累计收入、支出、损失、完成数与查抄次数。</li>
+        <li><b>挑战清单</b>：<code>challenges</code> 查看挑战奖励与可选任务完成情况。</li>
+        <li><b>结局</b>：最终在金库 10.2.0.9 有 3 个选择——删除 evidence.dat（熵）、下载 final.txt 后 <code>deliver final.txt</code>（守夜人）、<code>sell final.txt</code>（独吞）。</li>
+        <li><b>存档</b>：自动保存到浏览器本地；<code>save</code> 手动保存；<code>export</code> / <code>import</code> 导出与导入 JSON 存档；<code>reset confirm</code> 清档重来。</li>
+      </ul>
+      <h4>进阶提示</h4>
+      <ul>
+        <li>扫描 <code>10.0.0.0/24</code> 可能有意外发现；某些文件里的备注会引向隐藏节点。</li>
+        <li>用凭据登录不涨通缉度，还能拿挑战奖励；破解过的节点不再算「未破解」。</li>
+        <li>通缉度越高追踪越快，满 100 会被查抄；买 LogWiper 可以降通缉度。</li>
+        <li>追踪剩余 10 秒会警告；TraceKill 可以冻结 15 秒，跳板链能延长追踪时间。</li>
+        <li>文件面板的「已知凭据」条目可以点击，自动把 <code>connect &lt;ip&gt; -u 用户 -p 密码</code> 填进输入框。</li>
+      </ul>
+      <h4>常见问题</h4>
+      <ul>
+        <li><b>怎么停止追踪？</b>输入 <code>disconnect</code>；TraceKill 可冻结 15 秒，跳板链能延长追踪时间。</li>
+        <li><b>钱不够？</b>完成主线自动结算；在悬赏板接支线（<code>jobs</code> / <code>accept &lt;id&gt;</code>）；钱花光了就接家庭路由器 <code>10.0.0.1</code> 的小活（$150–$249，不需要程序）；卡关输入 <code>hint</code>。</li>
+        <li><b>被查抄了？</b>损失 25% 资金、节点权限重置、通缉度回到 40；重新 <code>exe porthack</code> 打开端口即可继续。</li>
+        <li><b>通缉度太高？</b>等它每 25 秒 -1，或购买 LogWiper 后 <code>exe logwipe</code>（-20）。</li>
+        <li><b>想重来 / 备份？</b><code>reset confirm</code> 清档；<code>export</code> / <code>import</code> 导出与恢复 JSON 存档。</li>
+        <li><b>结局评级怎么算？</b>按挑战与可选目标的完成比例：≥80% 为 S，≥60% 为 A，≥35% 为 B，其余为 C；完成情况可用 <code>challenges</code> 查看。</li>
+      </ul>
+      <h4>命令</h4>
+      <ul>
+        <li><code>help</code> · <code>scan</code> · <code>probe &lt;ip&gt;</code> · <code>connect &lt;ip&gt; [-u 用户 -p 密码]</code> · <code>disconnect</code></li>
+        <li><code>ls</code> · <code>cat &lt;file&gt;</code> · <code>download &lt;file&gt;</code> · <code>rm &lt;file&gt;</code></li>
+        <li><code>exe &lt;程序&gt; [参数]</code> · <code>exes</code> · <code>ps</code> · <code>kill &lt;PID|all&gt;</code> · <code>bounce &lt;ip&gt;|auto|clear</code> · <code>bounces</code> · <code>stats</code></li>
+        <li><code>shop</code> · <code>buy &lt;id&gt;</code> · <code>missions</code> · <code>jobs</code> · <code>accept &lt;id&gt;</code> · <code>decline &lt;id&gt;</code></li>
+        <li><code>mail [编号]</code> · <code>deliver final.txt</code> · <code>sell final.txt</code> · <code>whoami</code> · <code>stats</code> · <code>challenges</code> · <code>hint</code> · <code>clues</code> · <code>sound</code> · <code>version</code> · <code>save</code> · <code>export</code> · <code>import</code> · <code>clear</code></li>
+        <li>快捷键：<code>Tab</code> 补全 · <code>↑/↓</code> 历史 · <code>Ctrl+L</code> 清屏 · <code>Alt+1~6</code> 切换右侧页签</li>
+      </ul>
+    </div>`;
+
+  function renderPanel() {
+    const s = game.getStatus();
+    if (currentTab === 'mail') renderMail(s);
+    else if (currentTab === 'missions') renderMissions(s);
+    else if (currentTab === 'shop') renderShop(s);
+    else if (currentTab === 'network') renderNetwork(s);
+    else if (currentTab === 'files') renderFiles(s);
+    else if (currentTab === 'help') $('panel-help').innerHTML = HELP_HTML;
+  }
+
+  function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('#tabs button').forEach(b => {
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('hidden', p.id !== 'panel-' + tab));
+    renderPanel();
+    if (bootDone) inputEl.focus();
+  }
+
+  document.querySelectorAll('#tabs button').forEach(btn => {
+    btn.onclick = () => switchTab(btn.dataset.tab);
+  });
+
+  // Alt+1..6 快速切换右侧页签
+  document.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    const idx = ['1', '2', '3', '4', '5', '6'].indexOf(e.key);
+    if (idx < 0) return;
+    const btns = document.querySelectorAll('#tabs button');
+    if (!btns[idx]) return;
+    e.preventDefault();
+    switchTab(btns[idx].dataset.tab);
+  });
+
+  inputEl.addEventListener('keydown', (e) => {
+    if (!bootDone) return;
+    if (e.isComposing) return;
+    if (e.ctrlKey && (e.key === 'l' || e.key === 'L')) {
+      e.preventDefault();
+      terminalEl.innerHTML = '';
+      return;
+    }
+    if (e.key === 'Escape') {
+      inputEl.value = '';
+      return;
+    }
+    if (e.ctrlKey && (e.key === 'c' || e.key === 'C')) {
+      const sel = window.getSelection ? window.getSelection().toString() : '';
+      if (!sel && inputEl.value) {
+        e.preventDefault();
+        inputEl.value = '';
+      }
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const v = inputEl.value;
+      inputEl.value = '';
+      if (v.trim()) {
+        history.push(v.trim());
+        histIdx = history.length;
+        try { localStorage.setItem('hacknet-history', JSON.stringify(history.slice(-50))); } catch (e) {}
+      }
+      const cmdLine = v.trim();
+      if (cmdLine === 'sound') {
+        soundOn = !soundOn;
+        try { localStorage.setItem(SOUND_KEY, soundOn ? '1' : '0'); } catch (err) {}
+        updateSoundButton();
+        printLine('$ ' + cmdLine, 'cmd');
+        printLine(soundOn ? '✓ 音效已开启。' : '✓ 音效已关闭。', 'good');
+        if (soundOn) SFX.ok();
+        return;
+      }
+      if (cmdLine === 'export') {
+        const data = JSON.stringify(game.serialize());
+        const blob = new Blob([data], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'hacknet-save-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.json';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        game.submit('export');
+        flush();
+        renderStatus();
+        saveNow();
+        return;
+      }
+      if (cmdLine === 'import') {
+        game.submit('import');
+        flush();
+        renderStatus();
+        const picker = $('import-file');
+        if (picker) picker.click();
+        return;
+      }
+      if (v.trim() === 'reset confirm') {
+        window.__hacknetSkipSave = true;
+        try { localStorage.removeItem(SAVE_KEY); } catch (err) {}
+        location.reload();
+        return;
+      }
+      SFX.ok();
+      game.submit(v);
+      flush();
+      renderStatus();
+      saveNow();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (histIdx > 0) {
+        histIdx--;
+        inputEl.value = history[histIdx] || '';
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (histIdx < history.length - 1) {
+        histIdx++;
+        inputEl.value = history[histIdx] || '';
+      } else {
+        histIdx = history.length;
+        inputEl.value = '';
+      }
+    } else if (e.key === 'Tab') {
+      e.preventDefault();
+      completeInput();
+    }
+  });
+
+  $('terminal-wrap').addEventListener('click', () => {
+    if (bootDone) inputEl.focus();
+  });
+
+  const importInput = $('import-file');
+  if (importInput) {
+    importInput.addEventListener('change', () => {
+      const file = importInput.files && importInput.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (!data || !Array.isArray(data.nodes)) throw new Error('存档格式不正确');
+          window.__hacknetSkipSave = true;
+          localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+          location.reload();
+        } catch (err) {
+          printLine('✗ 导入失败：' + err.message, 'bad');
+          SFX.error();
+        }
+      };
+      reader.readAsText(file);
+      importInput.value = '';
+    });
+  }
+
+  async function boot() {
+    const lines = [
+      ['HACKNET OS v2.0.0 — 启动中...', 'dim'],
+      ['[ OK ] 初始化内核', 'good'],
+      ['[ OK ] 挂载 /dev/net', 'good'],
+      ['[ OK ] 启动 Hacknet 守护进程', 'good'],
+      ['[ OK ] 建立安全隧道', 'good'],
+      ['[ OK ] 用户 root 已登录', 'good'],
+      ['────────────────────────────────', 'dim'],
+      ['欢迎来到 HackNet 2.0。', 'info'],
+      ['输入 help 查看命令，输入 scan 扫描网络。', 'dim'],
+    ];
+    if (hadSave) {
+      const s = game.getStatus();
+      const doneCount = s.missions.filter(m => m.kind === 'main' && m.status === 'done').length;
+      lines.push([`✓ 已恢复上次进度：余额 $${s.money}，主线已完成 ${doneCount} 个。`, 'good']);
+    }
+    if (saveCorrupt) lines.push(['⚠ 上次存档读取失败，已开始新游戏。', 'warn']);
+    for (const [text, cls] of lines) {
+      printLine(text, cls);
+      await sleep(120);
+    }
+    bootDone = true;
+    inputEl.disabled = false;
+    inputEl.focus();
+  }
+
+  let last = performance.now();
+  let saveTimer = 0;
+  let panelTimer = 0;
+  function loop(now) {
+    const dt = Math.min(0.25, (now - last) / 1000);
+    last = now;
+    game.tick(dt);
+    flush();
+    renderStatus();
+    saveTimer += dt;
+    if (saveTimer >= 2) {
+      saveTimer = 0;
+      saveNow();
+    }
+    panelTimer += dt;
+    if (panelTimer >= 1) {
+      panelTimer = 0;
+      if (currentTab === 'missions') {
+        const s = game.getStatus();
+        if (s.offers.length || s.missions.some(m => m.kind === 'side' && m.status === 'active')) {
+          const el = $('panel-missions');
+          const top = el.scrollTop;
+          renderPanel();
+          el.scrollTop = top;
+        }
+      } else if (currentTab === 'network') {
+        const s = game.getStatus();
+        if (s.running.length) {
+          const el = $('panel-network');
+          const top = el.scrollTop;
+          renderPanel();
+          el.scrollTop = top;
+        }
+      }
+    }
+    requestAnimationFrame(loop);
+  }
+
+  renderPanel();
+  renderStatus();
+  requestAnimationFrame(loop);
+  boot();
+  window.addEventListener('beforeunload', saveNow);
+})();
+
+</script>
+</body>
+</html>

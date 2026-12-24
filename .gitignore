@@ -1,0 +1,5 @@
+# 测试运行时生成的根目录截图（正式截图存 _out/）
+/screenshot*.png
+# 浏览器测试临时下载目录
+/dl-*/
+/node_modules/
